@@ -13,22 +13,8 @@ const speck = () => (rnd() - .5);
 function joints(g, n, w, col) { g.strokeStyle = col; g.lineWidth = w; for (let i = 0; i <= n; i++) { const p = i * g.canvas.width / n; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, g.canvas.width); g.moveTo(0, p); g.lineTo(g.canvas.width, p); g.stroke(); } }
 
 export function makeTextures() {
-  const T = {}; let c, g;
-  [c, g] = paint((i) => { const v = 172 + (F.lo[i] - .5) * 24 + (F.mid[i] - .5) * 14 + speck() * 7; return [v, v * .99, v * .965]; }, 1024); joints(g, 2, 1.6, 'rgba(70,68,64,.55)'); T.floor = tex(c, 25);
-  T.floorR = tex(gray((i) => 118 + (F.lo[i] - .5) * 120 + (F.hi[i] - .5) * 40)[0], 19, false);
-  [c, g] = paint((i) => { const v = 168 + (F.lo[i] - .5) * 22 + (F.mid[i] - .5) * 15 + speck() * 16; return [v, v * .985, v * .95]; }, 1024); joints(g, 2, 14, 'rgba(214,210,202,.28)'); joints(g, 2, 2.5, 'rgba(72,68,62,.75)'); T.paving = tex(c, 30);
-  T.rough = tex(gray((i) => 150 + (F.mid[i] - .5) * 110 + speck() * 46)[0], 9, false);
-  T.road = tex(paint((i) => { const v = 146 + (F.lo[i] - .5) * 50 + (F.mid[i] - .5) * 30 + speck() * 22; return [v, v * .965, v * .91]; })[0], 34);
-  T.grass = tex(paint((i) => { const a = F.lo[i], b = F.mid[i], s = speck() * 26, k = .72 + a * .55; return [(84 + b * 34) * k + s, (92 + b * 26) * k + s, (58 + b * 18) * k + s * .7]; }, 1024)[0], 46);
-  T.soil = tex(paint((i) => { const v = 92 + (F.lo[i] - .5) * 60 + (F.mid[i] - .5) * 40 + speck() * 24; return [v * 1.02, v * .9, v * .75]; })[0], 30);
-  [c, g] = paint((i) => { const v = 236 + (F.lo[i] - .5) * 8; return [v, v, v * .99]; }); for (let k = 0; k < 4; k++) { const x = k * 128; g.fillStyle = 'rgba(96,100,104,.5)'; g.fillRect(x, 0, 1.6, N); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + 2, 0, 1.4, N); } T.panel = tex(c, 15.1);          // 1.15 m panels
-  T.panelB = tex((() => { const [a, h] = cv(512); h.fillStyle = '#999'; h.fillRect(0, 0, 512, 512); for (let x = 0; x < 512; x += 8) { h.fillStyle = '#8f8f8f'; h.fillRect(x, 0, 3, 512); } for (let k = 0; k < 4; k++) { h.fillStyle = '#222'; h.fillRect(k * 128, 0, 3, 512); } return a; })(), 15.1, false);
-  T.tilt = tex(paint((i) => { const v = 196 + (F.lo[i] - .5) * 34 + (F.mid[i] - .5) * 16 + speck() * 5; return [v, v * .995, v * .975]; })[0], 27);
+  const T = {}; let c, g; // surface maps come from pbr.js; these are the shapes a canvas draws better
   T.deckB = tex((() => { const [a, h] = cv(256); const gr = h.createLinearGradient(0, 0, 64, 0); [[0, '#222'], [.3, '#222'], [.42, '#ddd'], [.88, '#ddd'], [1, '#222']].forEach(([p, q]) => gr.addColorStop(p, q)); for (let k = 0; k < 4; k++) { h.save(); h.translate(k * 64, 0); h.fillStyle = gr; h.fillRect(0, 0, 64, 256); h.restore(); } return a; })(), [2, 2], false);
-  [c, g] = paint((i) => { const v = 233 + (F.lo[i] - .5) * 13 + (F.mid[i] - .5) * 5; return [v, v, v * .995]; }); g.fillStyle = 'rgba(150,156,160,.35)'; g.fillRect(0, 0, N, 2); T.tpo = tex(c, 10);
-  [c, g] = paint((i) => { const v = 205 + (F.mid[i] - .5) * 24 + (F.hi[i] - .5) * 16 + speck() * 10; return [v, v * .99, v * .97]; }); g.fillStyle = 'rgba(232,220,196,.5)'; g.fillRect(0, 236, N, 40); T.carton = tex(c, 1.3);
-  T.wood = tex(paint((i, u, v) => { const q = 210 + Math.sin((v * 34 + F.lo[i] * 6) * 6.28) * 14 + speck() * 16; return [q, q * .97, q * .92]; })[0], 2);
-  T.carpet = tex(paint((i) => { const v = 118 + speck() * 44 + (F.mid[i] - .5) * 22; return [v, v, v * 1.02]; })[0], 5);
   [c, g] = cv(256); for (let k = 0; k < 230; k++) { const x = 18 + rnd() * 220, y = 18 + rnd() * 220, q = 150 + rnd() * 105; g.save(); g.translate(x, y); g.rotate(rnd() * 6.28); g.fillStyle = `rgb(${q * .92},${q},${q * .72})`; g.beginPath(); g.ellipse(0, 0, 9 + rnd() * 5, 3.4 + rnd() * 2, 0, 0, 6.28); g.fill(); g.restore(); } T.leaf = tex(c, 0);
   T.noise = tex(gray((i) => F.mid[i] * 255)[0], 22, false);
   return T;
@@ -36,8 +22,8 @@ export function makeTextures() {
 
 // ── painted tilt-wall elevations. x: feet along wall, e: feet above grade. Measured from A8.001, colors from the July 2026 aerial.
 const COL = { white: '#dadbd8', band: '#a5abae', low: '#b9bec0', dark: '#4f585c', slot: '#3b4346', mid: '#8b9294' };
-export function facade(side, L) {
-  const H = 44.7, X = L > 300 ? 4096 / L : 2048 / L, Y = 20, [c, g] = cv(Math.round(L * X), Math.round(H * Y)), [b, h] = cv(Math.round(L * X / 2), Math.round(H * Y / 2));
+export function facade(side, L, hi = 1) {
+  const H = 44.7, X = (L > 300 ? 4096 : 2048) * hi / L, Y = 20 * hi, [c, g] = cv(Math.round(L * X), Math.round(H * Y)), [b, h] = cv(Math.round(L * X / 2), Math.round(H * Y / 2));
   const R = (a, z, lo, hi, col) => { g.fillStyle = col; g.fillRect(a * X, (H - 1.5 - hi) * Y, (z - a) * X, (hi - lo) * Y); };
   const B = (a, z, lo, hi, v) => { h.fillStyle = `rgb(${v},${v},${v})`; h.fillRect(a * X / 2, (H - 1.5 - hi) * Y / 2, (z - a) * X / 2, (hi - lo) * Y / 2); };
   R(-9, L + 9, -2, 50, COL.white); B(-9, L + 9, -2, 50, 150);

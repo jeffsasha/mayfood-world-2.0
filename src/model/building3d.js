@@ -6,7 +6,7 @@ import { facadeMaterial, patch } from '../materials.js';
 const { W, D, LEVEL: L, EXT_T: T } = B, G0 = L.grade, X = (x) => x - 183, Z = (y) => 92.5 - y;
 
 // clones the material set so a group can carry its own clipping plane
-const withPlanes = (M, planes) => { const c = {}; return (k) => { if (c[k]) return c[k]; const s = M[k], m = s.clone(); m.name = k; return (c[k] = patch(m, { poche: s.side === THREE.DoubleSide && k !== 'leaf', planes })); }; };
+const withPlanes = (M, planes) => { const c = {}; return (k) => { if (c[k]) return c[k]; const s = M[k], m = s.clone(); m.name = k; return (c[k] = patch(m, { ...s.po, planes })); }; };
 export const cutPlane = () => new THREE.Plane(new THREE.Vector3(0, -1, 0), 60);
 
 function opening(b, o, at, side, inward) { // at(along, depth, e) → world; depth + = inward from outer face
@@ -16,8 +16,17 @@ function opening(b, o, at, side, inward) { // at(along, depth, e) → world; dep
   else if (kind === 'louver') { frame('mullion', .15, .1, .5); for (let e = lo + .2; e < hi - .1; e += .4) box(a, z, .14, .42, e, e + .2, 'steelGrey'); box(a, z, .5, .55, lo, hi, 'blackIn'); }
   else if (kind === 'man') { frame('mullion', .16, .05, .6); box(a + .16, z - .16, .25, .42, 0, hi - .16, 'doorLeaf'); box(z - .55, z - .35, .1, .25, 3.1, 3.5, 'chromeIn'); }
   else if (kind === 'entry') { frame('mullion', .28, .15, .6); box(a, z, .34, .38, 0, hi, 'glassExt'); const w = (z - a); for (const f of [.24, .5, .76]) box(a + w * f - .12, a + w * f + .12, .15, .58, 0, hi, 'mullion'); box(a, z, .15, .58, 7.6, 7.85, 'mullion'); for (const s of [-.3, .3]) box(a + w / 2 + s - .05, a + w / 2 + s + .05, .02, .12, 2.6, 5, 'chromeIn'); }
-  else if (kind === 'dock' || kind === 'drive') { const n = kind === 'dock' ? 5 : 7; for (let k = 0; k < n; k++) { const e = hi * k / n; box(a, z, .42, .58, e + .03, hi * (k + 1) / n, 'dockDoor'); } const ve = hi * 1.5 / n; for (const f of [.28, .62]) box(a + (z - a) * f, a + (z - a) * f + 1.3, .38, .6, ve - .35, ve + .35, 'glassExt'); box(a - .25, a, .55, .85, 0, hi + 3, 'steelGrey'); box(z, z + .25, .55, .85, 0, hi + 3, 'steelGrey');
+  else if (kind === 'dock' || kind === 'drive') { const tr = kind === 'dock' ? hi * 2 + .3 : hi * 2 - .4; for (const x of [a - .42, z + .17]) { box(x, x + .25, .76, 1.12, 0, tr, 'galv'); for (let e = 2; e < tr; e += 3.2) box(x - .1, x + .35, .75, .8, e, e + .25, 'steelGrey'); } box(a - .3, z + .3, .8, 1.3, tr - .35, tr, 'steelGrey'); for (const x of [a + 1, z - 1.6]) box(x, x + .6, .86, 1.22, tr - .42, tr + .02, 'black' + 'In');
     if (kind === 'dock') { box(a - 1, a - .1, -.9, .05, 0, hi + .2, 'rubber'); box(z + .1, z + 1, -.9, .05, 0, hi + .2, 'rubber'); box(a - 1, z + 1, -.9, .05, hi - .4, hi + 1.6, 'rubber'); for (const x of [a + .6, z - 1.6]) box(x, x + 1, -.45, 0, -1.5, -.1, 'rubber'); box(a + 1.2, z - 1.2, .8, 9, -.02, .05, 'steelPlate'); for (const x of [a + .95, z - 1.2]) box(x, x + .25, .8, 9, 0, .06, 'safety'); for (const x of [a - .5, z + .2]) box(x, x + .3, 1.2, 1.5, 0, 3.5, 'safety'); } }
+}
+
+// Sectional doors on vertical-lift tracks. State lives in doors.open[i], 0 closed to 1 open.
+function dockDoors(mat) {
+  const g = new THREE.Group(); g.name = 'dockDoors'; const list = B.REAR.filter((o) => o[4] === 'dock' || o[4] === 'drive'), order = [...list.filter((o) => o[4] === 'dock'), ...list.filter((o) => o[4] === 'drive')], sets = [];
+  for (const [w, h, n, from, to] of [[9, 10, 5, 0, 14], [12, 14, 7, 14, 15]]) { const b = new Builder(), q = h / n; for (let k = 0; k < n; k++) { b.box(-w / 2 - .15, k * q + .015, -.09, w / 2 + .15, (k + 1) * q - .015, .07, 'dockDoor'); for (const e of [.28, .72]) b.box(-w / 2 - .1, (k + e) * q - .05, .07, w / 2 + .1, (k + e) * q + .05, .1, 'dockDoor'); for (const x of [-w / 2 + .1, 0, w / 2 - .35]) b.box(x, (k + 1) * q - .2, .07, x + .22, (k + 1) * q + .2, .12, 'galv'); }
+    for (const f of [-.22, .22]) { b.box(w * f - .75, 1.5 * q - .42, -.11, w * f + .75, 1.5 * q + .42, .11, 'mullion'); b.box(w * f - .66, 1.5 * q - .33, -.125, w * f + .66, 1.5 * q + .33, .125, 'glassExt'); } b.box(-w / 2 - .1, -.08, -.1, w / 2 + .1, .04, .08, 'rubber'); b.box(-.5, .35, .1, .5, .55, .2, 'black' + 'In');
+    const G = b.group(mat); for (const m of G.children) { const im = new THREE.InstancedMesh(m.geometry, m.material, to - from); im.name = m.name; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; g.add(im); sets.push([im, from, to, h]); } }
+  const open = new Float32Array(15), m4 = new THREE.Matrix4(); const place = () => { for (const [im, a, z, h] of sets) { for (let i = a; i < z; i++) { const o = order[i]; m4.makeTranslation(X((o[0] + o[1]) / 2), open[i] * (h - .35), Z(D - .9)); m4.multiply(new THREE.Matrix4().makeRotationY(0)); im.setMatrixAt(i - a, m4); } im.instanceMatrix.needsUpdate = true; } }; place(); return { group: g, open, place };
 }
 
 function envelope(M, cuts) {
@@ -45,7 +54,7 @@ function envelope(M, cuts) {
       for (let x = 27; x < 340; x += 26) bx(x - .55, x + .55, -.5, 0, G0, L.roofRear, 'pilaster');
       for (const [a, z, e] of [[5, 107, 12.4], [128, 360, 12.4], [107, 128.5, 15.2]]) { bx(a, z, -5.2, 0, e, e + .8, 'canopy'); bx(a, z, -5.3, -5.1, e - .15, e + .95, 'coping'); for (let x = a + 2; x < z; x += 13) b.bar([X(x), e + 4, Z(D)], [X(x), e + .8, Z(D + 4.8)], .16, 'coping'); }
     }
-    const t1 = tmp.group(mat), t2 = b.group(mat); g.add(t1, t2); g.name = 'ext-' + side; out[side] = g;
+    const t1 = tmp.group(mat), t2 = b.group(mat); g.add(t1, t2); g.name = 'ext-' + side; out[side] = g; if (side === 'rear') { out.doors = dockDoors(mat); g.add(out.doors.group); }
   }
   return out;
 }
@@ -110,7 +119,14 @@ function ceilings(M) {
   for (const r of [[.8, .8, 130.7, 36], [105, 36, 130.7, 58], [131.4, 162.6, 191.6, 184.2], [191.7, 170.8, 222.6, 184.2], [218, 111.8, 235, 124.7], [210.5, .8, 235, 25.5], [235.7, .8, 272.2, 25.2]]) c(r[0], r[1], r[2], r[3], 10.02, 10.3, 'ceiling');
   return b.group(withPlanes(M, []), 'ceilings');
 }
-function lights(M) { const b = new Builder(), p = new Builder(); for (const [x, y, e, , k] of fixtures()) { if (k === 'panel') b.pbox(x - 1, y - 2, 9.93, x + 1, y + 2, 10.01, 'led'); else { b.pbox(x - .55, y - 2, e, x + .55, y + 2, e + .06, k === 'cold' ? 'led' : 'fixture'); b.pbox(x - .65, y - 2.1, e + .06, x + .65, y + 2.1, e + .3, 'steelGrey'); if (k === 'bay') for (const s of [-1.6, 1.6]) b.pbox(x - .02, y + s - .02, e + .3, x + .02, y + s + .02, B.roofAt(y) - 3, 'steelGrey'); } } return b.group((k) => M[k], 'fixtures'); }
+function lights(M) { // linear LED high-bays, vapour-tight strips in the cold rooms, lay-in panels in offices
+  const b = new Builder(); for (const [x, y, e, , k] of fixtures()) {
+    const p = (x0, y0, e0, x1, y1, e1, m) => b.pbox(x + x0, y + y0, e0, x + x1, y + y1, e1, m);
+    if (k === 'panel') { p(-.94, -1.94, 9.97, .94, 1.94, 10.01, 'led'); for (const s of [-1, 1]) { p(s * .97 - .05, -2, 9.9, s * .97 + .05, 2, 10.02, 'white'); p(-.92, s * 1.97 - .05, 9.9, .92, s * 1.97 + .05, 10.02, 'white'); } continue; }
+    if (k === 'cold') { p(-.2, -2, e, .2, 2, e + .05, 'led'); p(-.27, -2.08, e + .05, .27, 2.08, e + .3, 'white'); for (const s of [-1, 1]) { p(-.24, s * 2.1 - .06, e - .01, .24, s * 2.1 + .06, e + .3, 'steelGrey'); p(-.06, s * 1.4 - .04, e + .3, .06, s * 1.4 + .04, 28, 'galv'); } continue; }
+    for (const s of [-1, 1]) { p(s * .31 - .2, -1.96, e, s * .31 + .2, 1.96, e + .035, 'fixture'); b.bar([X(x + s * .53), e + .1, Z(y - 2)], [X(x + s * .53), e + .1, Z(y + 2)], .03, 'white', .24); p(-.6, s * 2.02 - .03, e - .02, .6, s * 2.02 + .03, e + .2, 'white'); }
+    p(-.58, -2, e + .035, .58, 2, e + .1, 'white'); for (let i = -4; i <= 4; i++) p(-.42, i * .4 - .02, e + .1, .42, i * .4 + .02, e + .24, 'steelGrey'); p(-.17, -1, e + .1, .17, 1, e + .42, 'steelGrey'); const t = B.roofAt(y) - 3.2; for (const s of [-1.6, 1.6]) { b.bar([X(x - .4), e + .12, Z(y + s)], [X(x), e + .9, Z(y + s)], .025, 'galv'); b.bar([X(x + .4), e + .12, Z(y + s)], [X(x), e + .9, Z(y + s)], .025, 'galv'); b.bar([X(x), e + .9, Z(y + s)], [X(x), t, Z(y + s)], .03, 'galv'); } b.bar([X(x), e + .42, Z(y)], [X(x + .3), t, Z(y)], .05, 'blackIn');
+  } return b.group((k) => M[k], 'fixtures'); }
 
 function racking(M, A) {
   const g = new THREE.Group(), b = new Builder(), r = rng(91); g.name = 'racking';
@@ -161,10 +177,10 @@ function offices(M, A) {
   b.pbox(195, 173, 0, 199, 180, 3.6, 'pipe'); b.pbox(200.5, 174, 0, 203, 177, 4.5, 'pipe'); for (let i = 0; i < 4; i++) b.pbox(212 + i * 2.4, 182, 0, 214.3 + i * 2.4, 184, 7, 'steelGrey');
   g.add(b.group((k) => M[k]), instances(A.desk, dk), instances(A.chair, ch)); return g;
 }
-function equipment(M, A) { const r = rng(5), m = B.FORKLIFTS.map(([x, y]) => M4(X(x), 0, Z(y), 0, -Math.PI / 2 + (r() - .5) * .08)); m.push(M4(X(59), 0, Z(152), 0, .5), M4(X(301), 0, Z(150), 0, 2.6), M4(X(301), 0, Z(70), 0, .05)); const b = new Builder(); for (let i = 0; i < 10; i++) b.pbox(1.4, 174.6 - i * 6, 3, 2.6, 176.4 - i * 6, 5.2, 'steelGrey'); const g = new THREE.Group(); g.add(instances(A.forklift, m), b.group((k) => M[k])); g.name = 'equipment';
+function equipment(M, A) { const r = rng(5), m = B.FORKLIFTS.map(([x, y]) => M4(X(x), 0, Z(y), 0, -Math.PI / 2 + (r() - .5) * .08)); m.push(M4(X(59), 0, Z(152), 0, .5), M4(X(301), 0, Z(150), 0, 2.6), M4(X(301), 0, Z(70), 0, .05)); const b = new Builder(); for (let i = 0; i < 10; i++) b.pbox(1.4, 174.6 - i * 6, 3, 2.6, 176.4 - i * 6, 5.2, 'steelGrey'); const g = new THREE.Group(); g.add(instances(A.forklift, m), instances(A.fl_inner, m), instances(A.fl_forks, m.map((q) => q.clone().multiply(M4(0, .25, 0)))), b.group((k) => M[k])); g.name = 'equipment';
   const e = new Builder(); for (const [cx, y0, y1] of [[261, 38, 59], [261, 66, 107], [261, 114, 134], [339, 38, 59], [339, 66, 107], [339, 114, 134]]) { const f = cx > 300, x = f ? 362 : 238.4; for (let y = y0 + 4; y < y1 - 3; y += 14) { e.pbox(x - 1.6, y, 24.6, x + 1.6, y + 9, 27.4, 'galv'); for (const q of [1.8, 4.5, 7.2]) e.pbox(f ? x - 1.72 : x + 1.6, y + q - 1, 25.1, f ? x - 1.6 : x + 1.72, y + q + 1, 27, 'blackIn'); } } const ev = e.group((k) => M[k]); ev.name = 'evaporators'; g.add(ev); return g; }
 
 export function createBuilding(M, A) {
-  const cuts = { front: cutPlane(), rear: cutPlane(), side1: cutPlane(), side9: cutPlane(), interior: cutPlane() }, st = structure(M);
-  return { cuts, ext: envelope(M, cuts), partitions: partitions(M, cuts.interior), slab: slab(M), roof: roof(M), ceilings: ceilings(M), fixtures: lights(M), ...st, racking: racking(M, A), market: market(M, A), office: offices(M, A), equipment: equipment(M, A) };
+  const cuts = { front: cutPlane(), rear: cutPlane(), side1: cutPlane(), side9: cutPlane(), interior: cutPlane() }, st = structure(M), E = envelope(M, cuts), doors = E.doors; delete E.doors;
+  return { cuts, ext: E, doors, partitions: partitions(M, cuts.interior), slab: slab(M), roof: roof(M), ceilings: ceilings(M), fixtures: lights(M), ...st, racking: racking(M, A), market: market(M, A), office: offices(M, A), equipment: equipment(M, A) };
 }

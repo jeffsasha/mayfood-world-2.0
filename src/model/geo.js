@@ -4,13 +4,13 @@ export const toWorld = (x, y, e = 0) => new THREE.Vector3(x - 183, e, 92.5 - y);
 
 export class Builder {
   constructor() { this.m = new Map(); }
-  buf(mat) { if (!this.m.has(mat)) this.m.set(mat, { p: [], n: [], u: [], c: [], i: [] }); return this.m.get(mat); }
+  buf(mat) { if (!this.m.has(mat)) this.m.set(mat, { p: [], n: [], u: [], c: [], e: [], i: [] }); return this.m.get(mat); }
   quad(mat, a, b, c, d, uv, col) { // CCW from outside
     const g = this.buf(mat), k = g.p.length / 3;
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
     nx /= l; ny /= l; nz /= l;
-    const q = [a, b, c, d];
+    const q = [a, b, c, d], Lu = Math.hypot(ux, uy, uz) + 1, Lv = Math.hypot(vx, vy, vz) + 1; g.e.push(1, 1, Lu, Lv, Lu, 1, 1, Lv, Lu, Lv, 1, 1, 1, Lv, Lu, 1); // distance to each edge + 1; 0 = no edge data
     for (let j = 0; j < 4; j++) {
       g.p.push(...q[j]); g.n.push(nx, ny, nz);
       if (uv) g.u.push(uv[j * 2], uv[j * 2 + 1]);
@@ -48,7 +48,7 @@ export class Builder {
   add(mat, geo, mtx, col) { // any indexed or non-indexed three geometry
     const g = this.buf(mat), k = g.p.length / 3, G = geo.clone(); if (mtx) G.applyMatrix4(mtx);
     const p = G.attributes.position, n = G.attributes.normal, u = G.attributes.uv, c = col || [1, 1, 1];
-    for (let j = 0; j < p.count; j++) { g.p.push(p.getX(j), p.getY(j), p.getZ(j)); g.n.push(n.getX(j), n.getY(j), n.getZ(j)); g.u.push(u ? u.getX(j) : 0, u ? u.getY(j) : 0); g.c.push(...c); }
+    for (let j = 0; j < p.count; j++) { g.p.push(p.getX(j), p.getY(j), p.getZ(j)); g.n.push(n.getX(j), n.getY(j), n.getZ(j)); g.u.push(u ? u.getX(j) : 0, u ? u.getY(j) : 0); g.c.push(...c); g.e.push(0, 0, 0, 0); }
     if (G.index) for (const v of G.index.array) g.i.push(v + k); else for (let j = 0; j < p.count; j++) g.i.push(j + k);
     return this;
   }
@@ -56,6 +56,7 @@ export class Builder {
     const g = this.m.get(mat), o = new THREE.BufferGeometry();
     o.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(g.n, 3));
     o.setAttribute('uv', new THREE.Float32BufferAttribute(g.u, 2));
+    if (g.e.length === g.p.length / 3 * 4 && g.e.some((v) => v)) o.setAttribute('_edge', new THREE.Float32BufferAttribute(g.e, 4));
     if (g.c.some((v) => v !== 1)) o.setAttribute('color', new THREE.Float32BufferAttribute(g.c, 3));
     o.setIndex(g.i); return o;
   }
