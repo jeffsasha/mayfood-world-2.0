@@ -31,7 +31,7 @@ export function patch(m, o = {}) {
   m.po = o; m.userData.dis = { value: 0 }; m.clippingPlanes = [...(o.noClip ? [] : section), ...(o.planes || [])]; m.clipShadows = true;
   if (o.poche) m.side = THREE.DoubleSide;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { uDis: m.userData.dis }); if (o.det) s.uniforms.uDet = { value: o.det };
+    Object.assign(s.uniforms, U, { uDis: m.userData.dis }); if (o.det) s.uniforms.uDet = { value: o.det }; if (o.uni) Object.assign(s.uniforms, o.uni);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _edge; varying vec3 vWP,vLP,vLN; varying vec4 vEd; varying float vSeed;').replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 w_ = vec4(transformed,1.); vLP=position; vLN=normal; vEd=_edge; vSeed=0.;
       #ifdef USE_INSTANCING
@@ -47,7 +47,7 @@ export function patch(m, o = {}) {
       ${o.leaf ? 'diffuseColor.rgb *= mix(vec3(1.),vec3(.82,.95,.8),hash12(floor(vWP.xz*.05)));' : ''}
       ${o.bev ? `float ed_=min(min(vEd.x,vEd.y),min(vEd.z,vEd.w))-1.,bR_=${o.bev.toFixed(4)},eF_=1.-smoothstep(.25,1.1,fwidth(ed_)/bR_); if(vEd.x<.5){ ed_=9.; eF_=0.; } float eM_=(1.-smoothstep(0.,bR_*1.3,ed_))*eF_*uDetail;` : ''}
       ${o.det ? `vec3 lA_=abs(vLN); vec2 dU_=(lA_.y>lA_.x&&lA_.y>lA_.z?vLP.xz:lA_.x>lA_.z?vLP.zy:vLP.xy)*${(1 / (o.ds || 2)).toFixed(4)}+vSeed*vec2(3.7,9.1); vec4 dT_=texture2D(uDet,dU_); diffuseColor.rgb*=1.+(dT_.a-.5)*${(o.dc ?? .5).toFixed(2)}*uDetail;` : ''}
-      ${o.grime ? `{ float g_=smoothstep(${(+o.grime).toFixed(2)},0.,vWP.y)*smoothstep(.25,.8,vn2(vWP.xz*1.7+vWP.y*2.)*.6+vn2(vWP.xz*9.+vWP.y*5.)*.5); if(vWP.y>-.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.14,.125),g_*.42*uDetail); }` : ''}
+      ${o.grime ? `{ float g_=smoothstep(${(+o.grime).toFixed(2)},0.,vWP.y)*smoothstep(.25,.8,vn2(vWP.xz*1.7+vWP.y*2.)*.6+vn2(vWP.xz*9.+vWP.y*5.)*.5); if(vWP.y>-.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.16,.145),g_*.24*uDetail); }` : ''}
       ${o.bev ? (o.wear ? 'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.25+.03,eM_*.45);' : 'diffuseColor.rgb*=1.-eM_*.22;') : ''}
       ${o.albedo || ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -55,7 +55,7 @@ export function patch(m, o = {}) {
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
       ${o.leaf ? 'normal=normalize(vNormal); nonPerturbedNormal=normal;' : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      ${o.det ? `{ vec2 q_=(dT_.rg*2.-1.)*${(o.dn ?? 1).toFixed(2)}*uDetail; normal=normalize(cotan(normal,-vViewPosition,dU_)*vec3(q_,1.)); }` : ''}
+      ${o.det ? `{ vec2 q_=(dT_.rg*2.-1.)*${(o.dn ?? 1).toFixed(2)}*uDetail${o.dnv ? '*' + o.dnv : ''}; normal=normalize(cotan(normal,-vViewPosition,dU_)*vec3(q_,1.)); }` : ''}
       ${o.bev ? `{ float k_=max(0.,bR_-ed_); float h_=-k_*k_/(2.*bR_)*1.1*eF_*uDetail; normal=pNrm(-vViewPosition,normal,vec2(dFdx(h_),dFdy(h_)),faceDirection); }` : ''}
       ${o.normal || ''}`)
       .replace('#include <lights_fragment_begin>', LIGHTS)
@@ -65,7 +65,7 @@ export function patch(m, o = {}) {
         ao_=ambientOcclusion;
       #endif
         float inB=step(abs(p.x),182.6)*step(abs(p.z),92.1)*step(-.4,p.y)*(1.-smoothstep(33.,37.,p.y));
-        if(inB>0.){ vec3 q=(p-uVolMin)/uVolSize; vec4 a=texture(uSkyV,q), b=texture(uIrr,q); float ts=uFlat>.5?1.:topShade(vWP,wn);
+        if(inB>0.){ vec3 q=(p-uVolMin)/uVolSize; vec4 a=texture(uSkyV,q), b=texture(uIrr,q); float ts=uFlat>.5?1.:${o.self ? 'mix(1.,topShade(vWP,wn),.45)' : 'topShade(vWP,wn)'};
           float vis=clamp(shE(a,uMaxS,wn)/(.62+.5*wn.y),0.,1.15)*uRoofOpen+.015; vis=mix(1.,vis,inB*(1.-uFlat));
           reflectedLight.indirectDiffuse*=vis*mix(1.,ts,.75); reflectedLight.indirectSpecular*=mix(1.,min(1.,vis*1.1+.06*uInt),inB);
           vec3 e=shE(b,uMaxI,wn)*uInt*uIntCol*inB*ts;
@@ -79,7 +79,7 @@ export function patch(m, o = {}) {
       ${o.poche ? 'if(!gl_FrontFacing) gl_FragColor=vec4(uPoche,1.);' : ''}
       ${o.fade ? 'gl_FragColor.rgb=mix(gl_FragColor.rgb,uBg,smoothstep(uFade.x,uFade.y,length((vWP.xz-vec2(10.,-8.))*vec2(.86,1.)))); gl_FragColor.rgb=mix(gl_FragColor.rgb,uBg*.8,uDim);' : ''}`);
   };
-  const { planes, det, ...k } = o; m.customProgramCacheKey = () => JSON.stringify(k) + !!det; return m;
+  const { planes, det, uni, ...k } = o; m.customProgramCacheKey = () => JSON.stringify(k) + !!det; return m;
 }
 // shipping-carton print, tape and wear, placed from each face's own edges so every box reads as a real box
 const CARTON = { head: `\nfloat boxId(){ return hash12(vColor.rg*431.+vSeed*17.); }`, albedo: `if(vEd.x>.5){ vec2 sz=vec2(vEd.x+vEd.z,vEd.y+vEd.w)-2.,f=vec2(vEd.x,vEd.y)-1.; vec2 u=f/sz; float id=boxId(); float side=step(abs(vLN.y),.5);
@@ -109,7 +109,7 @@ export function makeMaterials(renderer, q) {
   const V = { ...G, det: SX.det('dPaint'), ds: 3, bev: .05 }; P('carPaint', { color: 0xffffff, roughness: .32, metalness: .25, clearcoat: 1, clearcoatRoughness: .05 }, { ...G, det: SX.det('dPaint'), ds: 3, dn: .12, dc: .16, dr: .5 }); S('glassDark', { color: 0x0a0e11, roughness: .06, metalness: .35 }, G); S('tire', { color: 0x151515, roughness: .9 }, { ...G, ...poly, dc: 1 }); S('rim', { color: 0x989c9f, metalness: .9, roughness: .30 }, { ...V, dn: .5 }); S('chrome', { color: 0xc6cacc, metalness: 1, roughness: .16 }, G); S('black', { color: 0x1a1c1d, roughness: .58 }, { ...G, ...poly }); S('lampW', { color: 0xe9edf2, roughness: .12 }, G); S('lampR', { color: 0x7c0f10, roughness: .2 }, G); S('trailer', { color: 0xe4e7e8, roughness: .38, metalness: .25 }, { ...V, dc: .5, albedo: 'diffuseColor.rgb*=1.-.22*smoothstep(7.5,3.6,vLP.y)*smoothstep(.2,.8,vn2(vLP.zy*vec2(.5,2.4)+vSeed*9.));' });
   S('trailerIn', { ...X('plank'), color: 0xc9b493 }, { ...G, bev: .03 }); S('yellow', { color: 0xd89a17, roughness: .40 }, { ...paint, dc: .45, dn: .6 }); S('reachRed', { color: 0x9c1f1a, roughness: .38 }, { ...paint, dc: .45, dn: .6 }); S('fabric', { color: 0x2c3034, roughness: .93 }, cloth); S('leaf', { map: T.leaf, color: 0x9aa47c, alphaTest: .42, side: THREE.DoubleSide, roughness: .9, vertexColors: true }, { ...G, leaf: 1 }); S('bark', { color: 0x5a4c3e, roughness: 1 }, { ...G, det: SX.det('dPoly'), ds: 3, dc: 1.4, dn: 2 });
   S('wood', { ...X('wood'), color: 0xa39179 }, { bev: .03 }); S('carton', { ...X('carton'), color: 0xbda27f, vertexColors: true }, { bev: .035, ...CARTON }); S('caseBody', { color: 0xe3e6e7, roughness: .32, metalness: .1 }, paint); S('caseDark', { color: 0x24282b, roughness: .4, metalness: .3 }, paint); S('white', { color: 0xeeeeea, roughness: .5 }, { ...poly, dc: .2, dn: .4 }); S('product', { color: 0xa8a8a8, roughness: .42, vertexColors: true }, { bev: .018, det: SX.det('dPoly'), ds: 1, dc: .5 }); S('laminate', { ...X('plank'), color: 0xd2c3a6 }, { bev: .03 }); S('screen', { color: 0x0a0c0e, roughness: .12 }); P('caseGlass', { color: 0xcfe2e6, roughness: .03, transparent: true, opacity: .07, depthWrite: false, envMapIntensity: 1.3 }, { glass: 1 });
-  S('led', { color: 0x111111, emissive: 0xf3f7ff, emissiveIntensity: 5 }); S('fixture', { color: 0x222222, emissive: 0xfff1dc, emissiveIntensity: 6 }); S('produce', { color: 0xb4b4b4, roughness: .42 }, { ...poly, bev: 0, dc: .7 }); S('crate', { ...X('wood'), color: 0xa98355 }, { bev: .03 }); S('wrap', { color: 0xdfe6ea, roughness: .22, transparent: true, opacity: .2, depthWrite: false }, { ...poly, bev: 0 });
+  S('led', { color: 0x111111, emissive: 0xf3f7ff, emissiveIntensity: 5 }); S('fixture', { color: 0x222222, emissive: 0xfff1dc, emissiveIntensity: 6 }); S('produce', { color: 0xb4b4b4, roughness: .42 }, { ...poly, bev: 0, dc: .7 }); S('crate', { ...X('wood'), color: 0xa98355 }, { bev: .03 }); S('person', { color: 0x8a8f94 }, cloth); S('wrap', { color: 0xdfe6ea, roughness: .22, transparent: true, opacity: .2, depthWrite: false }, { ...poly, bev: 0 });
   for (const k of ['black', 'tire', 'rim', 'chrome', 'lampW', 'lampR', 'glassDark']) { const m = M[k].clone(); m.name = k; const { noClip, fade, ...o } = M[k].po; M[k + 'In'] = patch(m, o); } // clipped twins for anything inside the building
   return M;
 }

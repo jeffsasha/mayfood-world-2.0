@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import * as B from '../data/building.js';
 import { Builder, M4, rng } from './geo.js';
 import { interiorSolids, exteriorSolids, rackBays, fixtures, EXT } from './solids.js';
-import { facadeMaterial, patch } from '../materials.js';
+import { facadeMaterial, patch } from '../materials.js'; import { FLOOR, CARTS } from '../ops/layout.js';
+export const TINTS = [[1, 1, 1], [.85, .85, .88], [1.1, 1.15, 1.2], [.9, 1.0, 1.15], [1.4, 1.95, 3.0], [.62, .58, .56], [1.25, 1.65, 2.4], [.85, .72, .6], [.8, 1.1, 1.75]];
 const { W, D, LEVEL: L, EXT_T: T } = B, G0 = L.grade, X = (x) => x - 183, Z = (y) => 92.5 - y;
 
 // clones the material set so a group can carry its own clipping plane
@@ -70,7 +71,7 @@ function partitions(M, cut) {
       if (kind === 'door' || kind === 'door2') { fr('mullion'); if (kind === 'door2') bx(a + .1, (a + z) / 2, -.07, .07, .04, hi - .16, 'doorLeaf'); // leaves shown open at 90 degrees
         const lf = kind === 'door' ? [[a + .16, z - a - .3, 1]] : [[z - .16, (z - a) / 2, -1]]; for (const [p, w0] of lf) bx(p - .07, p + .07, h, h + w0, .04, hi - .16, kind === 'door' ? 'doorWood' : 'doorLeaf'); }
       else if (kind === 'store') { fr('mullion', .14); bx(a, z, -h, h, lo, lo + .14, 'mullion'); bx(a, z, -.03, .03, lo, hi, 'glass'); const n = Math.max(1, Math.round((z - a) / 4)); for (let k = 1; k < n; k++) bx(a + (z - a) * k / n - .06, a + (z - a) * k / n + .06, -.14, .14, lo, hi, 'mullion'); }
-      else if (kind === 'roll') { const o = .62; for (const s of [-1, 1]) { const d = s > 0 ? [t / 2, t / 2 + .5] : [-t / 2 - .5, -t / 2]; bx(a - .5, a, ...d, 0, hi + .4, 'steelGrey'); bx(z, z + .5, ...d, 0, hi + .4, 'steelGrey'); } bx(a - .6, z + .6, t / 2, t / 2 + 1.5, hi, hi + 1.7, 'galv'); bx(a, z, -.04, .04, hi * o, hi, 'rollDoor'); bx(a, z, -.1, .1, hi * o - .2, hi * o, 'safety'); for (const q of [a - 1.3, z + .9]) bx(q, q + .4, t / 2 + .8, t / 2 + 1.2, 0, 3.5, 'safety'); }
+      else if (kind === 'roll') { const o = .88; for (const s of [-1, 1]) { const d = s > 0 ? [t / 2, t / 2 + .5] : [-t / 2 - .5, -t / 2]; bx(a - .5, a, ...d, 0, hi + .4, 'steelGrey'); bx(z, z + .5, ...d, 0, hi + .4, 'steelGrey'); } bx(a - .6, z + .6, t / 2, t / 2 + 1.5, hi, hi + 1.7, 'galv'); bx(a, z, -.04, .04, hi * o, hi, 'rollDoor'); bx(a, z, -.1, .1, hi * o - .2, hi * o, 'safety'); for (const q of [a - 1.3, z + .9]) bx(q, q + .4, t / 2 + .8, t / 2 + 1.2, 0, 3.5, 'safety'); }
       else if (kind === 'slide') { const w0 = (z - a) / 2; for (const [p, q] of [[a - w0 * .62, a + w0 * .38], [z - w0 * .38, z + w0 * .62]]) bx(p, q, -t / 2 - .62, -t / 2 - .12, .05, hi + .2, 'slideDoor'); bx(a - w0 * .9, z + w0 * .9, -t / 2 - .7, -t / 2, hi + .2, hi + .75, 'galv'); }
       else if (kind === 'cold') { fr('galv', .25); bx(a + .25, z - .25, -.2, .2, .03, hi - .25, 'slideDoor'); bx(z - .8, z - .6, -.4, .4, 3.2, 3.6, 'chromeIn'); }
       else if (kind === 'open') fr('galv', .12);
@@ -130,19 +131,19 @@ function lights(M) { // linear LED high-bays, vapour-tight strips in the cold ro
 
 function racking(M, A) {
   const g = new THREE.Group(), b = new Builder(), r = rng(91); g.name = 'racking';
-  const slots = { A: [], B: [], C: [] }, ends = {};
+  const slots = { A: [], B: [], C: [] }, ends = {}, cells = []; let count = 0;
   const bays = rackBays();
   for (const q of bays) { const R = B.RACKS[q.k], post = q.k === 'C' ? 'rackBlue' : 'rackWhite', beam = q.k === 'C' ? 'rackOrange' : 'rackWhite', alongY = q.dir === 'y', len = alongY ? q.d : q.w;
     const P = (a, d, e) => alongY ? [X(q.x + d), e, Z(q.y + a)] : [X(q.x + a), e, Z(q.y + d)], key = (a) => { const p = P(a, 0, 0); return q.k + p[0].toFixed(1) + '|' + p[2].toFixed(1); };
     for (const a of [0, len]) { if (ends[key(a)]) continue; ends[key(a)] = 1; for (const d of [.15, 3.35]) { b.bar(P(a, d, 0), P(a, d, R.height), .3, post, .25); const f = P(a, d, 0); b.box(f[0] - .28, 0, f[2] - .28, f[0] + .28, .05, f[2] + .28, 'steelGrey'); } for (let e = .6, s = 0; e < R.height - 3; e += 3.6, s ^= 1) { b.bar(P(a, s ? .15 : 3.35, e), P(a, s ? 3.35 : .15, e + 3.6), .12, post); } for (const d of [-.16, 3.66]) if (q.k !== 'B') b.bar(P(a, d, 0), P(a, d, 1.3), .5, 'rackYellow', .1); }
     for (const e of R.beams) for (const d of [.15, 3.35]) b.bar(P(.15, d, e - .21), P(len - .15, d, e - .21), .16, beam, .42);
-    const n = q.short ? 1 : 2; for (const e of [0, ...R.beams]) for (let i = 0; i < n; i++) { const c = P(len * (i + .5) / n, 1.75, e + .02); slots[q.k].push([c, alongY ? Math.PI / 2 : 0]); } }
+    const n = q.short ? 1 : 2; for (const e of [0, ...R.beams]) for (let i = 0; i < n; i++) { const c = P(len * (i + .5) / n, 1.75, e + .02); slots[q.k].push([c, alongY ? Math.PI / 2 : 0, count++]); } }
   g.add(b.group((k) => M[k], 'rack-steel'));
   const sets = { A: [['load_dry_a', .42], ['load_dry_b', .42], ['load_dry_c', .16]], B: [['load_retail_a', .6], ['load_retail_b', .4]], C: [['load_cold_a', .55], ['load_cold_b', .45]] }, stock = new THREE.Group(); stock.name = 'stock';
-  const tints = [[1, 1, 1], [.85, .85, .88], [1.1, 1.15, 1.2], [.9, 1.0, 1.15], [1.4, 1.95, 3.0], [.62, .58, .56], [1.25, 1.65, 2.4], [.85, .72, .6], [.8, 1.1, 1.75]];
-  for (const [k, list] of Object.entries(slots)) { const pick = Object.fromEntries(sets[k].map(([n]) => [n, []])); for (const s of list) { if (r() < .07) continue; let t = r(), n = sets[k][0][0]; for (const [m, w] of sets[k]) { if (t < w) { n = m; break; } t -= w; } pick[n].push(s); } for (const [n, L2] of Object.entries(pick)) stock.add(instances(A[n], L2.map(([c, ry]) => M4(c[0] + (r() - .5) * .12, c[1], c[2] + (r() - .5) * .12, 0, ry + (r() - .5) * .03)), (i) => tints[(r() * tints.length) | 0], ['carton'])); }
+  for (const [k, list] of Object.entries(slots)) { const pick = Object.fromEntries(sets[k].map(([n]) => [n, []])); for (const s of list) { if (r() < .07) continue; let t = r(), n = sets[k][0][0]; for (const [m, w] of sets[k]) { if (t < w) { n = m; break; } t -= w; } pick[n].push(s); } for (const [n, L2] of Object.entries(pick)) { const ms = L2.map(([c, ry]) => M4(c[0] + (r() - .5) * .12, c[1], c[2] + (r() - .5) * .12, 0, ry + (r() - .5) * .03)), g2 = instances(A[n], ms, (i) => TINTS[(cells[L2[i][2]] = { kind: n, i, m: ms[i], tint: (r() * TINTS.length) | 0 }).tint], ['carton']); for (const s of L2) cells[s[2]].g = g2; stock.add(g2); } }
+  g.userData.cells = cells; g.userData.count = count; // rack position index → its stock instance, for the operations view
   // floor-staged pallets (conceptual)
-  const st = []; for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) if (r() > .25) st.push(M4(X(146 + i * 5), 0, Z(141 + j * 4.7), 0, (r() - .5) * .06)); for (let i = 0; i < 12; i++) if (r() > .3) st.push(M4(X(250 + i * 5 + (i > 5 ? 22 : 0)), 0, Z(145), 0, (r() - .5) * .06)); for (const x of [40, 53, 79]) for (const y of [140, 145]) st.push(M4(X(x), 0, Z(y), 0, (r() - .5) * .06)); stock.add(instances(A.load_dry_a, st.filter((_, i) => i % 2)), instances(A.load_cold_a, st.filter((_, i) => !(i % 2))));
+  const at = (l) => l.map(([x, y]) => M4(X(x), 0, Z(y), 0, (r() - .5) * .06)); stock.add(instances(A.load_dry_a, at(FLOOR.filter((_, i) => i % 2))), instances(A.load_cold_a, at(FLOOR.filter((_, i) => !(i % 2)))), instances(A.load_retail_b, at(CARTS)));
   g.add(stock); return g;
 }
 export function instances(asset, mats, color, only) { const g = new THREE.Group(), n = mats.length, cols = color && mats.map((_, i) => color(i)); if (!n) return g; for (const c of asset) { const m = new THREE.InstancedMesh(c.geometry, c.material, n); mats.forEach((q, i) => m.setMatrixAt(i, q)); if (color && (!only || only.includes(c.name))) mats.forEach((_, i) => m.setColorAt(i, new THREE.Color(...cols[i]))); m.castShadow = m.receiveShadow = true; m.name = c.name; g.add(m); } return g; }
@@ -177,7 +178,7 @@ function offices(M, A) {
   b.pbox(195, 173, 0, 199, 180, 3.6, 'pipe'); b.pbox(200.5, 174, 0, 203, 177, 4.5, 'pipe'); for (let i = 0; i < 4; i++) b.pbox(212 + i * 2.4, 182, 0, 214.3 + i * 2.4, 184, 7, 'steelGrey');
   g.add(b.group((k) => M[k]), instances(A.desk, dk), instances(A.chair, ch)); return g;
 }
-function equipment(M, A) { const r = rng(5), m = B.FORKLIFTS.map(([x, y]) => M4(X(x), 0, Z(y), 0, -Math.PI / 2 + (r() - .5) * .08)); m.push(M4(X(59), 0, Z(152), 0, .5), M4(X(301), 0, Z(150), 0, 2.6), M4(X(301), 0, Z(70), 0, .05)); const b = new Builder(); for (let i = 0; i < 10; i++) b.pbox(1.4, 174.6 - i * 6, 3, 2.6, 176.4 - i * 6, 5.2, 'steelGrey'); const g = new THREE.Group(); g.add(instances(A.forklift, m), instances(A.fl_inner, m), instances(A.fl_forks, m.map((q) => q.clone().multiply(M4(0, .25, 0)))), b.group((k) => M[k])); g.name = 'equipment';
+function equipment(M, A) { const r = rng(5), m = B.FORKLIFTS.map(([x, y]) => M4(X(x), 0, Z(y), 0, -Math.PI / 2 + (r() - .5) * .08)); const still = m.splice(0, 2); still.push(M4(X(59), 0, Z(152), 0, .5), M4(X(301), 0, Z(150), 0, 2.6), M4(X(301), 0, Z(70), 0, .05)); /* replaced by the live trucks when activity is on */ const b = new Builder(); for (let i = 0; i < 10; i++) b.pbox(1.4, 174.6 - i * 6, 3, 2.6, 176.4 - i * 6, 5.2, 'steelGrey'); const g = new THREE.Group(); const fl = (l) => { const q = new THREE.Group(); q.add(instances(A.forklift, l), instances(A.fl_inner, l), instances(A.fl_forks, l.map((v) => v.clone().multiply(M4(0, .25, 0))))); return q; }, sg = fl(still); sg.name = 'still'; g.add(fl(m), sg, b.group((k) => M[k])); g.name = 'equipment';
   const e = new Builder(); for (const [cx, y0, y1] of [[261, 38, 59], [261, 66, 107], [261, 114, 134], [339, 38, 59], [339, 66, 107], [339, 114, 134]]) { const f = cx > 300, x = f ? 362 : 238.4; for (let y = y0 + 4; y < y1 - 3; y += 14) { e.pbox(x - 1.6, y, 24.6, x + 1.6, y + 9, 27.4, 'galv'); for (const q of [1.8, 4.5, 7.2]) e.pbox(f ? x - 1.72 : x + 1.6, y + q - 1, 25.1, f ? x - 1.6 : x + 1.72, y + q + 1, 27, 'blackIn'); } } const ev = e.group((k) => M[k]); ev.name = 'evaporators'; g.add(ev); return g; }
 
 export function createBuilding(M, A) {

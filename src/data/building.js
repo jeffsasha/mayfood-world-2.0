@@ -222,6 +222,8 @@ export const REGISTER = {
     'Light fixture positions and sprinkler mains',
     'Landscaping, parking striping, vehicles and merchandise',
     'Floor and wall finishes inside the offices and market',
+    'Operational activity: workers, lift trucks, staging, dock assignments, truck routes and timing',
+    'West driveway apron and median opening, widened for truck turns',
     'Cold display hall is shown unfurnished: no layout in the files',
   ],
   conflicts: [
