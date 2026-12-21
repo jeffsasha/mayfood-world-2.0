@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three'; import { when } from '../assets.js';
 import * as B from '../data/building.js';
 import { Builder, M4, rng } from './geo.js';
 import { interiorSolids, exteriorSolids, rackBays, fixtures, EXT } from './solids.js';
@@ -146,7 +146,9 @@ function racking(M, A) {
   const at = (l) => l.map(([x, y]) => M4(X(x), 0, Z(y), 0, (r() - .5) * .06)); stock.add(instances(A.load_dry_a, at(FLOOR.filter((_, i) => i % 2))), instances(A.load_cold_a, at(FLOOR.filter((_, i) => !(i % 2)))), instances(A.load_retail_b, at(CARTS)));
   g.add(stock); return g;
 }
-export function instances(asset, mats, color, only) { const g = new THREE.Group(), n = mats.length, cols = color && mats.map((_, i) => color(i)); if (!n) return g; for (const c of asset) { const m = new THREE.InstancedMesh(c.geometry, c.material, n); mats.forEach((q, i) => m.setMatrixAt(i, q)); if (color && (!only || only.includes(c.name))) mats.forEach((_, i) => m.setColorAt(i, new THREE.Color(...cols[i]))); m.castShadow = m.receiveShadow = true; m.name = c.name; g.add(m); } return g; }
+// instanced copies of a model. If the model has not arrived yet the group is returned empty and filled when it lands.
+export function instances(asset, mats, color, only) { const g = new THREE.Group(), cols = color && mats.map((_, i) => color(i)); when(asset, () => fill(g, asset, mats, cols, only)); return g; } // colours are drawn now, so seeded layouts stay identical
+function fill(g, asset, mats, cols, only) { const n = mats.length, color = cols; if (!n) return g; for (const c of asset) { const m = new THREE.InstancedMesh(c.geometry, c.material, n); mats.forEach((q, i) => m.setMatrixAt(i, q)); if (color && (!only || only.includes(c.name))) mats.forEach((_, i) => m.setColorAt(i, new THREE.Color(...cols[i]))); m.castShadow = m.receiveShadow = true; if (/glass/i.test(c.material?.name || '')) m.castShadow = false; m.name = c.name; g.add(m); } return g; }
 
 function market(M, A) {
   const g = new THREE.Group(), r = rng(17), up = (n, list) => g.add(instances(A[n], list)), zc = (y) => Z(y); g.name = 'market';

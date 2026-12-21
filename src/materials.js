@@ -9,7 +9,7 @@ export const U = {
 export const section = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e4), new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e4), new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4)];
 // Moving objects are drawn into two extra depth maps every frame (src/shadows.js): uDyn along the sun, uTop straight down for
 // the ceiling lights. The building's own shadow map can then stay static.
-Object.assign(U, { uDyn: { value: null }, uDynM: { value: new THREE.Matrix4() }, uDynOn: { value: 0 }, uTop: { value: null }, uTopOn: { value: 0 },
+Object.assign(U, { uLite: { value: 0 }, uDyn: { value: null }, uDynM: { value: new THREE.Matrix4() }, uDynOn: { value: 0 }, uTop: { value: null }, uTopOn: { value: 0 },
   uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 0 }, uDoors: { value: new Float32Array(15) }, uGlow: { value: new THREE.Color(0, 0, 0) }, uDetail: { value: 1 } });
 const DIR_SHADOW = /(getShadow\( directionalShadowMap[^;]*);/;
 const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(DIR_SHADOW, '$1; directLight.color *= dynSun();');
@@ -17,14 +17,14 @@ const DOORX = [33.6, 46.5, 59.6, 72.5, 85.6, 98.6, 254.6, 267.5, 280.4, 293.4, 3
 const FS_HEAD = `#include <common>
   precision highp sampler2DShadow;
   varying vec3 vWP,vLP,vLN; varying vec4 vEd; varying float vSeed;
-  uniform highp sampler3D uIrr,uSkyV; uniform vec3 uVolMin,uVolSize,uIntCol,uPoche,uBg,uGlow; uniform float uMaxI,uMaxS,uInt,uRoofOpen,uDis,uTime,uDim,uFlat,uDynOn,uTopOn,uReflOn,uDetail,uDoors[15]; uniform vec2 uFade;
+  uniform highp sampler3D uIrr,uSkyV; uniform vec3 uVolMin,uVolSize,uIntCol,uPoche,uBg,uGlow; uniform float uLite,uMaxI,uMaxS,uInt,uRoofOpen,uDis,uTime,uDim,uFlat,uDynOn,uTopOn,uReflOn,uDetail,uDoors[15]; uniform vec2 uFade;
   uniform sampler2DShadow uDyn; uniform sampler2D uTop,uRefl; uniform mat4 uDynM,uReflM;
   float shE(vec4 t,float mx,vec3 n){ float l=t.r*t.r*mx; return max(0.,l*(1.+dot((t.gba-.5)*4.,n))); }
   float hash12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   float vn2(vec2 p){ vec2 i=floor(p),u=p-i; u=u*u*(3.-2.*u); return mix(mix(hash12(i),hash12(i+vec2(1,0)),u.x),mix(hash12(i+vec2(0,1)),hash12(i+1.),u.x),u.y); }
-  float dynSun(){ if(uDynOn<.5) return 1.; vec4 c=uDynM*vec4(vWP,1.); c.z-=.0007; if(c.x<0.||c.x>1.||c.y<0.||c.y>1.||c.z>1.) return 1.; float s=0.; vec2 t=1.25/vec2(textureSize(uDyn,0)); for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) s+=texture(uDyn,vec3(c.xy+vec2(x,y)*t,c.z)); return s/9.; }
+  float dynSun(){ if(uDynOn<.5) return 1.; vec4 c=uDynM*vec4(vWP,1.); c.z-=.0007; if(c.x<0.||c.x>1.||c.y<0.||c.y>1.||c.z>1.) return 1.; float s=0.; vec2 t=1.25/vec2(textureSize(uDyn,0)); if(uLite>.5){ for(int i=0;i<4;i++){ vec2 o=vec2(float(i&1),float(i>>1))-.5; s+=texture(uDyn,vec3(c.xy+o*t*1.6,c.z)); } return s*.25; } /* phones: 4 filtered taps */ for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) s+=texture(uDyn,vec3(c.xy+vec2(x,y)*t,c.z)); return s/9.; }
   // soft occlusion of the overhead fixtures by whatever moves below them: wider and lighter the higher the blocker
-  float topShade(vec3 p,vec3 n){ if(uTopOn<.5) return 1.; float o=0.,w=0.; for(int i=0;i<20;i++){ float r=sqrt((float(i)+.5)/20.)*4.2,a=float(i)*2.39996; vec2 d=r*vec2(cos(a),sin(a)); vec2 q=(p.xz+d+n.xz*.3-vec2(-190.,-100.))/vec2(380.,200.); q.y=1.-q.y; float h=30.-texture2D(uTop,q).r*31.-p.y; float k=1./(1.+r*.9); w+=k; if(h>.22) o+=k*(1.-smoothstep(.35,1.,r/(.85*h+.55)))/(1.+h*.075); } return 1.-.82*clamp(o/w*1.35,0.,1.)*smoothstep(-.35,.5,n.y); }
+  float topShade(vec3 p,vec3 n){ if(uTopOn<.5) return 1.; float o=0.,w=0.; int N=uLite>.5?8:20; for(int i=0;i<20;i++){ if(i>=N) break; float r=sqrt((float(i)+.5)/float(N))*4.2,a=float(i)*2.39996; vec2 d=r*vec2(cos(a),sin(a)); vec2 q=(p.xz+d+n.xz*.3-vec2(-190.,-100.))/vec2(380.,200.); q.y=1.-q.y; float h=30.-texture2D(uTop,q).r*31.-p.y; float k=1./(1.+r*.9); w+=k; if(h>.22) o+=k*(1.-smoothstep(.35,1.,r/(.85*h+.55)))/(1.+h*.075); } return 1.-.82*clamp(o/w*1.35,0.,1.)*smoothstep(-.35,.5,n.y); }
   vec3 pNrm(vec3 sp,vec3 n,vec2 dh,float fd){ vec3 X=normalize(dFdx(sp)),Y=normalize(dFdy(sp)); X=dFdx(sp); Y=dFdy(sp); vec3 R1=cross(Y,n),R2=cross(n,X); float D=dot(X,R1)*fd; vec3 g=sign(D)*(dh.x*R1+dh.y*R2); return normalize(abs(D)*n-g); }
   mat3 cotan(vec3 N,vec3 p,vec2 uv){ vec3 a=dFdx(p),b=dFdy(p); vec2 c=dFdx(uv),d=dFdy(uv); vec3 e=cross(b,N),f=cross(N,a); vec3 T=e*c.x+f*d.x,B=e*c.y+f*d.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); return mat3(T*m,B*m,N); }`;
 export function patch(m, o = {}) {

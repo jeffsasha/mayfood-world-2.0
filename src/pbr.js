@@ -61,9 +61,9 @@ export class Surfaces {
       this.T[k] = s.d ? [mk(false)] : [mk(true), mk(false), mk(false)]; } }
   render(base, aniso) { // base = size of ordinary maps; hero surfaces get `big`
     const r = this.r, keep = r.getRenderTarget(), auto = r.autoClear;
-    for (const [k, s] of Object.entries(SURF)) { const n = s.big ? Math.min(base.big, s.big === 2 ? 2048 : 8192) : base.std, m = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: LIB + s.f + `\n#define FT ${s.ft.toFixed(2)}\n` + MAIN, uniforms: { uTexel: { value: 1 / n }, uOut: { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false }); this.q.material = m;
+    let made = 0; for (const [k, s] of Object.entries(SURF)) { const n = s.big ? Math.min(base.big, s.big === 2 ? 2048 : 8192) : base.std; this.T[k].forEach((t) => { if (t.texture.anisotropy !== aniso) { t.texture.anisotropy = aniso; t.texture.needsUpdate = true; } }); if (this.T[k][0].width === n) continue; made += this.T[k].length; /* unchanged size: keep the maps already on the GPU */ const m = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: LIB + s.f + `\n#define FT ${s.ft.toFixed(2)}\n` + MAIN, uniforms: { uTexel: { value: 1 / n }, uOut: { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false }); this.q.material = m;
       this.T[k].forEach((t, i) => { t.setSize(n, n); t.texture.anisotropy = aniso; m.uniforms.uOut.value = s.d ? 3 : i; r.setRenderTarget(t); r.render(this.scene, this.cam); }); m.dispose(); }
-    r.setRenderTarget(keep); r.autoClear = auto; }
+    r.setRenderTarget(keep); r.autoClear = auto; return made; }
   set(k) { const [a, n, o] = this.T[k]; return { map: a.texture, normalMap: n.texture, roughnessMap: o.texture, aoMap: o.texture, roughness: 1 }; }
   det(k) { return this.T[k][0].texture; }
 }
