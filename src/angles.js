@@ -26,7 +26,7 @@ export class Angles {
     a.ui.sync(); a.invalidate(20);
   }
   list(k) { const s = this.app.ops?.sim; if (!s) return [];
-    if (k === 'truck') { const near = s.docks.filter((o) => { const f = s.rig(o); return f && Math.abs(f[3] - 183) < 380; }), mov = near.filter((o) => o.st === 'in' || o.st === 'out'); return mov.length ? mov : near; }
+    if (k === 'truck') { const near = s.docks.filter((o) => { const f = s.rig(o); return f && f[4] < 440; }), mov = near.filter((o) => o.st === 'in' || o.st === 'out'); return mov.length ? mov : near; }
     const L = s.agents.filter((o) => (k === 'worker' ? o.type === 'person' && o.job !== 'office' : o.type !== 'person')), busy = L.filter((o) => o.plan?.map && o.plan.map.length * .5 - (s.t - o.plan.s0 * .5) > 12); return busy.length ? busy : L; }
   pick(k, not) { const L = this.list(k).filter((o) => o !== not); this.idle = 0; return L.length ? L[Math.random() * L.length | 0] : not; }
   pos(out) { const w = this.who, s = this.app.ops.sim; if (w.pose) return out.set(X(w.pose[0]), (w.z === 'yard' ? -4 : 0) + (w.type === 'person' ? 3 : 4), Z(w.pose[1])); const f = s.rig(w); return f && out.set(X((f[0] + f[3]) / 2), 2, Z((f[1] + f[4]) / 2)); }
