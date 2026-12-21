@@ -2,7 +2,7 @@ import * as THREE from 'three'; import { ZONES, REGISTER } from './data/building
 const $ = (s) => document.querySelector(s), X = (x) => x - 183, Z = (y) => 92.5 - y;
 const I = { rot: 'M20.5 12c0 2.2-3.8 4-8.5 4s-8.5-1.8-8.5-4 3.8-4 8.5-4c2.2 0 4.2.4 5.7 1M15 6.4l2.9 2.5-3.2 1.7M12 3v18', layers: 'M3 9l9-5 9 5-9 5zM3 14l9 5 9-5', reset: 'M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', close: 'M6 6l12 12M18 6L6 18' };
 const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[k]}"/></svg>`;
-const LAYERS = [['roof', 'Roof', 1, 0], ['front', 'Street wall', 60, 3.3], ['side1', 'West wall', 60, 3.3], ['rear', 'Dock wall', 60, 3.3], ['side9', 'East wall', 60, 3.3], ['partitions', 'Partitions and cold rooms', 1, 0], ['columns', 'Columns', 1, 0], ['girders', 'Joist girders', 1, 0], ['joists', 'Roof joists', 1, 0], ['racking', 'Racking', 1, 0], ['stock', 'Stored goods', 1, 0], ['fit', 'Fixtures and equipment', 1, 0], ['labels', 'Labels', 1, 0]];
+const LAYERS = [['roof', 'Roof', 1, 0], ['front', 'Street wall', 60, 3.3], ['side1', 'West wall', 60, 3.3], ['rear', 'Dock wall', 60, 3.3], ['side9', 'East wall', 60, 3.3], ['partitions', 'Partitions and cold rooms', 1, 0], ['columns', 'Columns', 1, 0], ['girders', 'Joist girders', 1, 0], ['joists', 'Roof joists', 1, 0], ['racking', 'Racking', 1, 0], ['stock', 'Stored goods', 1, 0], ['fit', 'Fixtures and equipment', 1, 0], ['labels', 'Labels', 1, 0], ['xmas', 'Christmas decorations', 1, 0]];
 export class UI {
   constructor(app) {
     this.app = app;

@@ -28,6 +28,12 @@ Nothing new may be pushed until the owner has reviewed it and approved explicitl
 ## Exhibition camera (live)
 - `src/orbit.js`: 5 s opening glide into the Cutaway overview, then one turn every 105 s around the building centre at a fixed distance and angle. Walls facing the camera lower as it passes. Stops on any touch, wheel or key; resumes after 15 s idle, Cutaway only, not while a zone card is open. Auto rotate button and panel switch (saved per browser); off by default with reduced motion.
 
+## Christmas decorations (published 2026-12-21)
+- `src/model/xmas.js` builds everything procedurally; tree positions are in `src/data/xmas.js`. Trees at the street, in the retail market, reception and staging; wreaths, canopy garlands, banner, roofline and dock lights, candy canes, gifts.
+- Wall-mounted pieces use that wall's cut plane. Lights twinkle in the shader (steady when reduced motion is on).
+- Switch: View controls, "Christmas decorations" (`app.s.xmas`). To retire the season for everyone, set `s: { xmas: 1 }` to 0 in `main.js` and empty `TREE_BOXES`.
+- Indoor trees are solid for staff, vehicles and visitors.
+
 ## Back entrance for trailers (published 2026-12-21)
 - Trailers no longer use the street frontage or west aisle. They come down the side road from the north, turn in through a new rear gate at the north-east corner (`IN`, `OUT`, `SB`, `NB`, `WIDE` in `trucks.js`), back into the docks from the west, and leave through the same gate.
 - `site.js`: driveway, gate opening in the fence, open sliding gate, lane paint; court light pole moved from y 290 to 303. The driveway and gate are conceptual, not from the drawings.

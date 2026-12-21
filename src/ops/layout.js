@@ -1,5 +1,5 @@
 // Where conceptual operations happen. Every coordinate sits on open floor in the verified plan; flows and positions are illustrative.
-import { interiorSolids, exteriorSolids, rackBays } from '../model/solids.js'; import { CASES, FRUIT, GRID_X, GRID_Y, RACKS, FORKLIFTS } from '../data/building.js';
+import { interiorSolids, exteriorSolids, rackBays } from '../model/solids.js'; import { CASES, FRUIT, GRID_X, GRID_Y, RACKS, FORKLIFTS } from '../data/building.js'; import { TREE_BOXES } from '../data/xmas.js';
 const PI = Math.PI, H = PI / 2;
 export const SIDES = {
   dry: { docks: [46.5, 72.5, 98.6], yF: 163, yR: 133, ySlot: 147, slots: [40, 46.5, 53, 59.5, 79, 85.5, 92, 98.5].map((x) => [x, 147]), load: ['load_dry_a', 'load_dry_b'],
@@ -19,8 +19,9 @@ export function reachable(list) { const out = []; list.forEach((c, i) => { if (!
 export function obstacles() {
   const b = []; for (const s of [...interiorSolids().flatMap((w) => w.s), ...['front', 'rear', 'side1', 'side9'].flatMap(exteriorSolids)]) if (s.e0 < 6 && s.e1 > .6) b.push([s.x0, s.y0, s.x1, s.y1]);
   for (const r of rackBays()) b.push(r.dir === 'y' ? [r.x - .3, r.y, r.x + r.w + .3, r.y + r.d] : [r.x, r.y - .3, r.x + r.w, r.y + r.d + .3]); for (const c of CASES) b.push(c.slice(1, 5)); b.push([FRUIT.x0 - .2, FRUIT.y0 - .2, FRUIT.x1 + .2, FRUIT.y1 + .2]); for (const x of GRID_X.slice(1, -1)) for (const y of GRID_Y.slice(1, -1)) b.push([x - .9, y - .9, x + .9, y + .9]);
-  return b; }
+  b.push(...TREE_BOXES); return b; }
 export const keepOut = () => [ // people stay clear of these, vehicles do not
+  ...TREE_BOXES.map((b) => [b[0] - 1.2, b[1] - 1.2, b[2] + 1.2, b[3] + 1.2]),
   ...Object.values(SIDES).flatMap((s) => s.slots.map(([x, y]) => [x - 1.9, y - 2.2, x + 1.9, y + 2.2])), ...FORKLIFTS.map(([, y]) => [0, y - 2.6, 17, y + 2.6]), [1, 115, 17, 181], [235, 167.6, 249, 180], [235, 141.6, 246.6, 148.4], [120.5, 138.4, 131, 151.6], [0, 174.5, 366, 185], ...FLOOR.map(([x, y]) => [x - 2.2, y - 2.3, x + 2.2, y + 2.3]), ...CARTS.map(([x, y]) => [x - 2.1, y - 1.9, x + 2.1, y + 1.9]),
   [105, 17, 131, 57.5], [131.6, 163, 235, 185], [63, 17, 78, 36], [211, 1, 235, 25], [272, 1, 365, 35]];
 export const FLOOR = [...[0, 1, 2, 3, 4, 5].flatMap((i) => [0, 1].map((j) => [146 + i * 5, 152 + j * 4.7])), ...[0, 1, 2, 3].map((i) => [322 + i * 5, 141.6])]; // staged pallets that stay put
