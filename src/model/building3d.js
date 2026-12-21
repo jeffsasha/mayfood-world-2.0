@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import { when } from '../assets.js';
+import * as THREE from 'three'; import { when } from '../assets.js'; import { LITE } from '../lite.js';
 import * as B from '../data/building.js';
 import { Builder, M4, rng } from './geo.js';
 import { interiorSolids, exteriorSolids, rackBays, fixtures, EXT } from './solids.js';
@@ -158,7 +158,7 @@ function market(M, A) {
   // fruit section: 10 x 2 crates, produce heaped
   const F = B.FRUIT, w = (F.x1 - F.x0) / F.nx, d = (F.y1 - F.y0) / F.ny, b = new Builder(), ps = [], cs = [], pal = [[.78, .09, .06], [.93, .45, .04], [.9, .75, .1], [.42, .6, .12], [.5, .07, .12], [.95, .58, .12], [.3, .45, .1], [.86, .3, .22]];
   for (let i = 0; i < F.nx; i++) for (let j = 0; j < F.ny; j++) { const x = F.x0 + (i + .5) * w, y = F.y0 + (j + .5) * d, c = pal[(i * 3 + j * 5) % 8]; b.pbox(x - 1.85, y - 1.85, 0, x + 1.85, y + 1.85, 2.3, 'crate'); b.pbox(x - 1.92, y - 1.92, 2.3, x + 1.92, y + 1.92, 2.6, 'caseDark'); for (let a = 0; a < 8; a++) for (let k = 0; k < 8; k++) { const u = (a - 3.5) / 3.5, v = (k - 3.5) / 3.5, h = 2.62 + .5 * (1 - u * u) * (1 - v * v) + r() * .08; ps.push(M4(X(x + u * 1.6), h, Z(y + v * 1.6), r() * 6, r() * 6, 0, .23 + r() * .04)); const s = .8 + r() * .35; cs.push(new THREE.Color((c[0] * s) ** 1.6, (c[1] * s) ** 1.6, (c[2] * s) ** 1.6)); } }
-  g.add(b.group((k) => M[k])); const sp = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), M.produce, ps.length); ps.forEach((m, i) => { sp.setMatrixAt(i, m); sp.setColorAt(i, cs[i]); }); sp.castShadow = sp.receiveShadow = true; g.add(sp);
+  g.add(b.group((k) => M[k])); const sp = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, LITE ? 0 : 2), M.produce, ps.length); ps.forEach((m, i) => { sp.setMatrixAt(i, m); sp.setColorAt(i, cs[i]); }); sp.castShadow = sp.receiveShadow = true; g.add(sp);
   return g;
 }
 function offices(M, A) {
@@ -180,7 +180,7 @@ function offices(M, A) {
   b.pbox(195, 173, 0, 199, 180, 3.6, 'pipe'); b.pbox(200.5, 174, 0, 203, 177, 4.5, 'pipe'); for (let i = 0; i < 4; i++) b.pbox(212 + i * 2.4, 182, 0, 214.3 + i * 2.4, 184, 7, 'steelGrey');
   g.add(b.group((k) => M[k]), instances(A.desk, dk), instances(A.chair, ch)); return g;
 }
-function equipment(M, A) { const r = rng(5), m = B.FORKLIFTS.map(([x, y]) => M4(X(x), 0, Z(y), 0, -Math.PI / 2 + (r() - .5) * .08)); const still = m.splice(0, 2); still.push(M4(X(59), 0, Z(152), 0, .5), M4(X(301), 0, Z(150), 0, 2.6), M4(X(301), 0, Z(70), 0, .05)); /* replaced by the live trucks when activity is on */ const b = new Builder(); for (let i = 0; i < 10; i++) b.pbox(1.4, 174.6 - i * 6, 3, 2.6, 176.4 - i * 6, 5.2, 'steelGrey'); const g = new THREE.Group(); const fl = (l) => { const q = new THREE.Group(); q.add(instances(A.forklift, l), instances(A.fl_inner, l), instances(A.fl_forks, l.map((v) => v.clone().multiply(M4(0, .25, 0))))); return q; }, sg = fl(still); sg.name = 'still'; g.add(fl(m), sg, b.group((k) => M[k])); g.name = 'equipment';
+function equipment(M, A) { const r = rng(5), m = B.FORKLIFTS.map(([x, y]) => M4(X(x), 0, Z(y), 0, -Math.PI / 2 + (r() - .5) * .08)); const still = [...m.splice(0, 2), ...m.splice(1, 1)]; still.push(M4(X(59), 0, Z(152), 0, .5), M4(X(301), 0, Z(150), 0, 2.6), M4(X(301), 0, Z(70), 0, .05)); /* replaced by the live trucks when activity is on */ const b = new Builder(); for (let i = 0; i < 10; i++) b.pbox(1.4, 174.6 - i * 6, 3, 2.6, 176.4 - i * 6, 5.2, 'steelGrey'); const g = new THREE.Group(); const fl = (l) => { const q = new THREE.Group(); q.add(instances(A.forklift, l), instances(A.fl_inner, l), instances(A.fl_forks, l.map((v) => v.clone().multiply(M4(0, .25, 0))))); return q; }, sg = fl(still); sg.name = 'still'; g.add(fl(m), sg, b.group((k) => M[k])); g.name = 'equipment';
   const e = new Builder(); for (const [cx, y0, y1] of [[261, 38, 59], [261, 66, 107], [261, 114, 134], [339, 38, 59], [339, 66, 107], [339, 114, 134]]) { const f = cx > 300, x = f ? 362 : 238.4; for (let y = y0 + 4; y < y1 - 3; y += 14) { e.pbox(x - 1.6, y, 24.6, x + 1.6, y + 9, 27.4, 'galv'); for (const q of [1.8, 4.5, 7.2]) e.pbox(f ? x - 1.72 : x + 1.6, y + q - 1, 25.1, f ? x - 1.6 : x + 1.72, y + q + 1, 27, 'blackIn'); } } const ev = e.group((k) => M[k]); ev.name = 'evaporators'; g.add(ev); return g; }
 
 export function createBuilding(M, A) {

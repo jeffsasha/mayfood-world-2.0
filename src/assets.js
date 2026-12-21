@@ -1,7 +1,7 @@
 // Progressive model loading. The building is shown before any model arrives; models stream in by visual importance,
 // three downloads at a time, and at most one is uploaded to the GPU per drawn frame so nothing stalls.
 // A[k] is an array that fills when its model lands; model code queues work on it through `when` (see instances()).
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { LITE } from './lite.js'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export const STAGES = [
   ['racks', ['load_dry_a', 'load_dry_b', 'load_cold_a', 'load_cold_b', 'load_retail_a', 'load_retail_b', 'load_dry_c']],
   ['site', ['oak_a', 'oak_b', 'oak_c', 'trailer', 'tractor', 'condenser_s1', 'condenser_s2', 'sedan', 'suv', 'pickup']],
@@ -24,8 +24,8 @@ export class Assets {
   pump() { while (this.run < this.max && this.q.length) this.fetch(this.q.shift()); }
   async fetch(k) {
     this.run++; const t = performance.now();
-    try { const g = await this.loader.loadAsync(`${this.base}models/${k}.glb`, (e) => { this.got[k] = e.loaded; }), l = [], M = this.M;
-      g.scene.traverse((o) => { if (!o.isMesh) return; const geo = o.geometry.clone().scale(1 / .3048, 1 / .3048, 1 / .3048), name = o.material.name; if (geo.attributes.__edge) { geo.setAttribute('_edge', geo.attributes.__edge); geo.deleteAttribute('__edge'); } const m = M[name === 'paint' ? 'carPaint' : !/sedan|suv|pickup|trac|trail|oak|cond/.test(k) && M[name + 'In'] ? name + 'In' : name]; if (!m) console.warn('no material', name); l.push({ name, geometry: geo, material: m || M.white }); });
+    try { const g = await this.loader.loadAsync(`${this.base}models/${LITE ? 'lite/' : ''}${k}.glb`, (e) => { this.got[k] = e.loaded; }), l = [], M = this.M;
+      g.scene.traverse((o) => { if (!o.isMesh) return; const geo = o.geometry.clone().scale(1 / .3048, 1 / .3048, 1 / .3048), name = o.material.name; if (LITE && geo.attributes.__edge) geo.deleteAttribute('__edge'); if (geo.attributes.__edge) { geo.setAttribute('_edge', geo.attributes.__edge); geo.deleteAttribute('__edge'); } const m = M[name === 'paint' ? 'carPaint' : !/sedan|suv|pickup|trac|trail|oak|cond/.test(k) && M[name + 'In'] ? name + 'In' : name]; if (!m) console.warn('no material', name); l.push({ name, geometry: geo, material: m || M.white }); });
       this.got[k] = this.sizes[k] || this.got[k]; this.apply.push([k, l, performance.now() - t]); }
     catch (e) { console.warn('model failed', k, e); this.apply.push([k, [], 0]); }
     this.run--; this.pump(); }

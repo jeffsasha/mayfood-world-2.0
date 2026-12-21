@@ -10,3 +10,11 @@ export function detect(mobile, renderer) {
   const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
   if (/swiftshader|llvmpipe|software/i.test(n)) return 'performance'; if (/intel(?!.*arc)/i.test(n) || /Apple M1\b(?! (Pro|Max|Ultra))/i.test(n)) return 'balanced'; return 'high';
 }
+
+// what the quality buttons mean on a phone. All aim for 60 fps; they differ in sharpness only
+export const PHONE = {
+  performance: { dpr: 1.5, fps: 60, sun: 1024, tex: { std: 256, big: 512 }, aniso: 2 },
+  balanced: { dpr: 2, fps: 60, sun: 2048, tex: { std: 256, big: 512 }, aniso: 4 },
+  high: { dpr: 2.5, fps: 60, sun: 2048, tex: { std: 512, big: 1024 }, aniso: 4 },
+  ultra: { dpr: 3, fps: 60, sun: 4096, tex: { std: 512, big: 1024 }, aniso: 8 },
+};

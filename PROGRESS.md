@@ -1,10 +1,10 @@
 # Mayfood World 2.0: living warehouse upgrade
 
-Branch `living-warehouse`, local only. `main` (`5c11888`) is the live site, and **pushing `main` auto-deploys it**.
-Nothing on this branch may be pushed until the owner has reviewed it and approved explicitly.
+`main` is the live site, and **pushing `main` auto-deploys it**.
+Nothing new may be pushed until the owner has reviewed it and approved explicitly.
 
 ## Run and check
-- `npm run dev` then http://localhost:5199/ (modes: `?view=cutaway|exterior|structure|plan|walk|opening`)
+- `npm run dev` then http://localhost:5199/ (modes: `?view=cutaway|exterior|walk`)
 - `npm run check` (model against drawings), `npm run build`, `npm run assets` (rebuild GLBs; optional name filter: `node scripts/build-assets.mjs reach`)
 - `node scripts/check-ops.mjs [hours] [seed]` (collision and stall test of the operations engine, passes)
 - `npm run check:adapt` (adaptive-resolution controller on simulated phones and desktops, passes)
@@ -20,13 +20,51 @@ Nothing on this branch may be pushed until the owner has reviewed it and approve
 
 ## Operations (live in the page)
 - `src/ops/sim.js` engine, `src/ops/people.js` workers (distance-driven gait, leg and arm IK, poses), `src/ops/view.js` drawing (`app.ops`): lift trucks with drivers, pallets in and out of real rack positions, tractor-trailers, dock doors, moving shadows.
-- Truck button in the toolbar and a switch in View controls turn activity on or off (`app.setOps`, saved per browser). Off returns the parked vehicles. Starts off when the system asks for reduced motion. Not shown in Structure, Floor plan or Grand opening; people hidden in Exterior.
-- 22 people on desktop, 12 on phones and the Performance preset (fixed at load). Graphics selector is in View controls.
+- Always on in every view; only yard staff are drawn in Exterior.
+- 48 people on desktop, 38 on phones and the desktop Performance preset (fixed at load). Graphics selector is in View controls.
 - `node scripts/check-ops.mjs 2 <seed>` passes on 6 seeds, now also covering reach trucks while lifting and the pallet-jack load.
 - Measured render cost at 1600 x 900, High, resolution scale 1: cutaway about 17 ms (13 with activity off), walkthrough about 21 ms (17.5 off). Live frame rate not measured: the preview pane was throttled.
 
 ## Exhibition camera (live)
 - `src/orbit.js`: 5 s opening glide into the Cutaway overview, then one turn every 105 s around the building centre at a fixed distance and angle. Walls facing the camera lower as it passes. Stops on any touch, wheel or key; resumes after 15 s idle, Cutaway only, not while a zone card is open. Auto rotate button and panel switch (saved per browser); off by default with reduced motion.
+
+## Views, camera angles and more activity (published 2026-12-21)
+Requested by the owner after testing the light version.
+- Views are now Cutaway, Exterior and Walkthrough. Structure, Floor plan and Grand Opening are removed (`plan.js`, `opening.js` deleted; still in git history).
+- Truck button and activity switch removed; activity always runs.
+- `src/angles.js`: Cutaway angles Overview, Loading docks, Dry storage, Cold dock, Retail, Truck court, plus Follow lift truck, Follow worker and Follow trailer (tap again for another subject). Auto-rotate runs in Overview only.
+- Walkthrough starts at the loading docks at the back. New Truck court start outside; `walk.js` follows grade, so the drive-in ramp can be walked.
+- People: 38 on phones (was 8), 48 on desktop (was 22), including 8 yard staff outside. Lift trucks 5 (was 3). Live docks 6 (was 4), up to 3 tractor-trailers moving at once, about 40 truck movements an hour (was about 22).
+- `sim.js`: arrivals and departures are checked against every other rig's path; people walk around anyone standing still; arriving pallets can be cross-docked; planning is pruned and capped so the larger crowd costs less per frame than before.
+- `check-ops` passes for seeds 11, 12, 13, 1 (48 people) and 14 to 17 (38 people), one hour each. Phone emulation, Balanced: 60 fps, 2.5 ms per frame at 2x. Desktop Cutaway about 13.5 ms per frame against 11.8 ms on the live site, from the added activity.
+
+## Phone light version (published 2026-12-21)
+The owner reported the iPhone still lagging in every quality mode after the pass below. That pass improved loading and resolution but left what is drawn in every frame almost unchanged.
+
+**Causes in the code**
+- `patch()` compiled `discard` and clip planes into every material. Phone GPUs then cannot skip hidden surfaces, so racks and walls behind other racks and walls were fully shaded.
+- Every pixel ran the desktop shader: detail maps, bevels, grime, carton print, normal/roughness/AO maps, reflections, a 15-door light loop, 8 overhead shadow taps.
+- Several full-screen passes per frame (ambient occlusion, anti-aliasing, colour), and Balanced/High were heavier than Performance.
+- 2.8 M triangles; rack pallets alone 1.27 M (one carton model had 3,348), trees 0.5 M.
+- Moving objects were drawn three times (two shadow maps and the picture), and the full sun shadow was redrawn on every frame of a wall movement.
+- CSS background blur over the live 3D canvas. Performance capped at 30 fps, which also made dragging feel slow.
+
+**What phones get now** (`src/lite.js`, `LITE`; `?lite=1` or `?lite=0` forces it for testing)
+- `patchLite()`: one short shader with colour maps, sun, sky light and the baked interior light. `discard` only on the roof, ceilings and leaves; section planes only while a section is in use.
+- Drawn straight to the screen with hardware anti-aliasing. No ambient occlusion, bloom, floor reflection or effect passes; the colour grade is folded into the shader.
+- Separate low-detail models in `public/models/lite` (1.4 MB instead of 9.9 MB): `node scripts/build-assets.mjs --lite`.
+- Soft contact shadows under people and vehicles, distant trees removed, plus the trees that hid the Grand Opening door.
+- Quality buttons change sharpness, texture size and sun shadow size only (`PHONE` in `quality.js`). Target 60 fps; `adapt.js` lowers resolution, then settles on an even 30 fps.
+
+**Measured** (headless Chrome, iPhone emulation, Mac GPU; not a real iPhone)
+
+| Balanced, Cutaway | live site | light version |
+|---|---|---|
+| Time to draw one frame | 9.8 ms at 1.5x | 2.0 ms at 2x |
+| Triangles per frame | 2.8 M | 0.57 M |
+| Downloaded in total | 9.9 MB | 2.7 MB |
+
+Desktop: Cutaway, Walkthrough and Exterior are pixel-identical to the live build. `check`, `check:adapt`, `check-ops` (seeds 1 at 1 to 4 h) and the build pass. Not tested in real iOS Safari: no simulator on this Mac.
 
 ## Mobile performance pass (2026-12-17, published 2026-12-21)
 Measured in headless Chrome on this Mac with iPhone emulation (390x844 at 3x, iPhone user agent), 25 Mbps network and the CPU slowed 4x. The GPU is the Mac's, so absolute times on a real iPhone will be higher; the overlay (`?debug`) shows the real numbers on the phone.

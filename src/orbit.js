@@ -16,7 +16,7 @@ export class Orbit {
   // on first load: a short glide from a wider, higher angle into the overview, then the orbit picks up from rest
   intro(fly, ms = 5200) { if (!this.enabled || this.reduced || this.app.mode !== 'cutaway') return; const { cam, ctl } = this, s = this.s.setFromVector3(this.v.copy(cam.position).sub(ctl.target)); s.theta -= .5; s.phi -= .1; s.radius *= 1.1; cam.position.setFromSpherical(s).add(ctl.target); cam.lookAt(ctl.target); const [p, t, f] = this.home(); fly(p, t, f, ms); this.last = performance.now() - IDLE + ms; }
   step(dt, now) {
-    const a = this.app; if (!this.enabled || a.mode !== 'cutaway' || a.zone || document.hidden) { this.active = false; this.u = 0; return false; }
+    const a = this.app; if (!this.enabled || a.mode !== 'cutaway' || a.angles.k !== 'overview' || a.zone || document.hidden) { this.active = false; this.u = 0; return false; }
     if (!this.active) { if (now - this.last < IDLE) return false; this.active = true; this.u = 0; }
     this.u = Math.min(1, this.u + dt / RAMP); const { cam, ctl } = this, [p, t, f] = this.home(), T = this.v.set(0, t[1], 0), R = Math.hypot(p[0] - t[0], p[1] - t[1], p[2] - t[2]), phi = Math.acos((p[1] - t[1]) / R), k = 1 - Math.exp(-dt * .45 * ss(this.u));
     const s = this.s.setFromVector3(cam.position.clone().sub(ctl.target)); ctl.target.lerp(T, k); s.radius += (R - s.radius) * k; s.phi += (phi - s.phi) * k; s.theta += this.speed * dt; cam.fov += (f - cam.fov) * k; cam.updateProjectionMatrix(); cam.position.setFromSpherical(s).add(ctl.target); cam.lookAt(ctl.target);

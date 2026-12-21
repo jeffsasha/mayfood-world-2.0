@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeTextures, facade } from './textures.js'; import { Surfaces } from './pbr.js';
+import { makeTextures, facade } from './textures.js'; import { Surfaces } from './pbr.js'; import { LITE } from './lite.js';
 // uniforms shared by every patched material
 export const U = {
   uIrr: { value: null }, uSkyV: { value: null }, uVolMin: { value: new THREE.Vector3() }, uVolSize: { value: new THREE.Vector3(1, 1, 1) },
@@ -27,7 +27,44 @@ const FS_HEAD = `#include <common>
   float topShade(vec3 p,vec3 n){ if(uTopOn<.5) return 1.; float o=0.,w=0.; int N=uLite>.5?8:20; for(int i=0;i<20;i++){ if(i>=N) break; float r=sqrt((float(i)+.5)/float(N))*4.2,a=float(i)*2.39996; vec2 d=r*vec2(cos(a),sin(a)); vec2 q=(p.xz+d+n.xz*.3-vec2(-190.,-100.))/vec2(380.,200.); q.y=1.-q.y; float h=30.-texture2D(uTop,q).r*31.-p.y; float k=1./(1.+r*.9); w+=k; if(h>.22) o+=k*(1.-smoothstep(.35,1.,r/(.85*h+.55)))/(1.+h*.075); } return 1.-.82*clamp(o/w*1.35,0.,1.)*smoothstep(-.35,.5,n.y); }
   vec3 pNrm(vec3 sp,vec3 n,vec2 dh,float fd){ vec3 X=normalize(dFdx(sp)),Y=normalize(dFdy(sp)); X=dFdx(sp); Y=dFdy(sp); vec3 R1=cross(Y,n),R2=cross(n,X); float D=dot(X,R1)*fd; vec3 g=sign(D)*(dh.x*R1+dh.y*R2); return normalize(abs(D)*n-g); }
   mat3 cotan(vec3 N,vec3 p,vec2 uv){ vec3 a=dFdx(p),b=dFdy(p); vec2 c=dFdx(uv),d=dFdy(uv); vec3 e=cross(b,N),f=cross(N,a); vec3 T=e*c.x+f*d.x,B=e*c.y+f*d.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); return mat3(T*m,B*m,N); }`;
+// ── phone shader: colour map, sun with one soft shadow lookup, sky light, and the baked interior light volumes. No detail maps,
+// normal maps, reflections or procedural wear. `discard` is compiled in only where a surface really dissolves or is cut: on
+// Apple GPUs any shader that can discard loses hidden-surface removal, so every hidden layer behind it gets shaded too.
+const LHEAD = `#include <common>
+  varying vec3 vWP; uniform highp sampler3D uIrr,uSkyV; uniform vec3 uVolMin,uVolSize,uIntCol,uPoche,uBg; uniform float uMaxI,uMaxS,uInt,uRoofOpen,uDis,uDim,uFlat,uDetail; uniform vec2 uFade;
+  float shE(vec4 t,float mx,vec3 n){ float l=t.r*t.r*mx; return max(0.,l*(1.+dot((t.gba-.5)*4.,n))); }
+  float hash12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }`;
+const LVN = 'float vn2(vec2 p){ vec2 i=floor(p),u=p-i; u=u*u*(3.-2.*u); return mix(mix(hash12(i),hash12(i+vec2(1,0)),u.x),mix(hash12(i+vec2(0,1)),hash12(i+1.),u.x),u.y); }';
+const all = []; let cutting = false;
+export function sectionCut(on) { if (!LITE || on === cutting) return; cutting = on; for (const m of all) planesOf(m); } // clip planes join the shaders only while a section is in use
+const planesOf = (m) => { const o = m.po; m.clippingPlanes = [...(cutting && !o.noClip ? section : []), ...(o.planes || [])]; };
+function patchLite(m, o) {
+  m.po = o; m.userData.dis = { value: 0 }; planesOf(m); m.clipShadows = true; all.push(m); if (o.poche) m.side = THREE.DoubleSide; const pe = !!o.person;
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U, { uDis: m.userData.dis }, o.uni || {});
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;${pe ? 'varying vec3 vLP;' : ''}`).replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 w_=vec4(transformed,1.);${pe ? ' vLP=position;' : ''}
+      #ifdef USE_INSTANCING
+      w_=instanceMatrix*w_;
+      #endif
+      vWP=(modelMatrix*w_).xyz; }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', LHEAD + (pe ? 'varying vec3 vLP;' + LVN + (o.head || '') : ''))
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (m.userData.fades ? '\nif(uDis>0. && hash12(gl_FragCoord.xy)<uDis) discard;' : ''))
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      ${o.macro ? 'diffuseColor.rgb*=mix(1.,texture2D(map,vMapUv*.137).g*1.45,.55);' : ''}${pe ? 'vec4 dT_=vec4(.5);' + o.albedo : ''}`)
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${o.leaf ? 'normal=normalize(vNormal);' : ''}`)
+      .replace('#include <aomap_fragment>', `{ vec3 wn=inverseTransformDirection(normal,viewMatrix),p=vWP+wn*1.7;
+        if(abs(p.x)<182.6&&abs(p.z)<92.1&&p.y>-.4&&p.y<37.){ float inB=1.-smoothstep(33.,37.,p.y); vec3 q=(p-uVolMin)/uVolSize; vec4 a=textureLod(uSkyV,q,0.),b=textureLod(uIrr,q,0.);
+          float vis=clamp(shE(a,uMaxS,wn)/(.62+.5*wn.y),0.,1.15)*uRoofOpen+.015; vis=mix(1.,vis,inB*(1.-uFlat)); reflectedLight.indirectDiffuse*=vis;
+          reflectedLight.indirectDiffuse+=shE(b,uMaxI,wn)*uInt*uIntCol*inB*BRDF_Lambert(diffuseColor.rgb); } }`)
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      ${o.poche ? 'if(!gl_FrontFacing) gl_FragColor=vec4(uPoche,1.);' : ''}
+      ${o.fade ? 'gl_FragColor.rgb=mix(gl_FragColor.rgb,uBg,smoothstep(uFade.x,uFade.y,length((vWP.xz-vec2(10.,-8.))*vec2(.86,1.)))); gl_FragColor.rgb=mix(gl_FragColor.rgb,uBg*.8,uDim);' : ''}`); };
+  m.customProgramCacheKey = () => `L${+!!o.macro}${+!!o.leaf}${+!!o.poche}${+!!o.fade}${+pe}${+!!m.userData.fades}`; return m;
+}
+// the desktop material description reduced to what the phone shader reads
+const lambert = (p) => { const k = {}; for (const n of ['name', 'color', 'map', 'transparent', 'opacity', 'depthWrite', 'side', 'alphaTest', 'vertexColors', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'emissive', 'emissiveIntensity']) if (p[n] !== undefined) k[n] = p[n]; return new THREE.MeshLambertMaterial(k); };
 export function patch(m, o = {}) {
+  if (LITE) return patchLite(m.isMeshLambertMaterial ? m : lambert(m), o);
   m.po = o; m.userData.dis = { value: 0 }; m.clippingPlanes = [...(o.noClip ? [] : section), ...(o.planes || [])]; m.clipShadows = true;
   if (o.poche) m.side = THREE.DoubleSide;
   m.onBeforeCompile = (s) => {
@@ -90,7 +127,7 @@ const CARTON = { head: `\nfloat boxId(){ return hash12(vColor.rg*431.+vSeed*17.)
     vec2 pr=(u-vec2(.72,.30))*sz; float ink=side*step(id,.62)*step(abs(pr.x),.22)*step(abs(pr.y),.06)*step(.36,vn2(floor(pr*vec2(26.,30.))+id*40.)); diffuseColor.rgb*=1.-ink*.45*px; diffuseColor.rgb*=1.-.16*smoothstep(.35,.0,f.y)*side*vn2(vLP.xz*5.+id*9.); }` };
 let SX = null; export const surfaces = () => SX;
 export function makeMaterials(renderer, q) {
-  SX = new Surfaces(renderer); SX.render(q.tex, q.aniso); const T = makeTextures(), M = {}, S = (n, p, o) => (M[n] = patch(new THREE.MeshStandardMaterial({ name: n, roughness: .7, ...p }), o)), P = (n, p, o) => (M[n] = patch(new THREE.MeshPhysicalMaterial({ name: n, ...p }), o)), C = { poche: 1 }, X = (k) => SX.set(k), ns = (a) => ({ normalScale: new THREE.Vector2(a, a) });
+  SX = new Surfaces(renderer); SX.render(q.tex, q.aniso); const T = makeTextures(), M = {}, S = (n, p, o) => (M[n] = patch(LITE ? lambert({ name: n, ...p }) : new THREE.MeshStandardMaterial({ name: n, roughness: .7, ...p }), o)), P = (n, p, o) => (M[n] = patch(LITE ? lambert({ name: n, ...p }) : new THREE.MeshPhysicalMaterial({ name: n, ...p }), o)), C = { poche: 1 }, X = (k) => SX.set(k), ns = (a) => ({ normalScale: new THREE.Vector2(a, a) });
   const paint = { det: SX.det('dPaint'), ds: 2, bev: .045, wear: 1 }, galv = { det: SX.det('dGalv'), ds: 1.6, bev: .035, wear: 1, dr: .9, dc: .7 }, poly = { det: SX.det('dPoly'), ds: 1, bev: .04 }, cloth = { det: SX.det('dCloth'), ds: .5, dc: .5, dn: 1.2 };
   S('floor', { ...X('floor'), color: 0xe6e3dd }, { ...C, macro: 1, refl: 1 }); S('floorCold', { ...X('floor'), color: 0xeef1f2, roughness: .88 }, { ...C, macro: 1, refl: 1 });
   S('carpet', { ...X('carpet'), color: 0xb3b8bd }, C); S('lvt', { ...X('plank'), color: 0xa9957b }, { ...C, refl: 1 }); S('tile', { ...X('tile'), color: 0xdcdedd }, { ...C, refl: 1 });
@@ -110,7 +147,8 @@ export function makeMaterials(renderer, q) {
   S('trailerIn', { ...X('plank'), color: 0xc9b493 }, { ...G, bev: .03 }); S('yellow', { color: 0xd89a17, roughness: .40 }, { ...paint, dc: .45, dn: .6 }); S('reachRed', { color: 0x9c1f1a, roughness: .38 }, { ...paint, dc: .45, dn: .6 }); S('fabric', { color: 0x2c3034, roughness: .93 }, cloth); S('leaf', { map: T.leaf, color: 0x9aa47c, alphaTest: .42, side: THREE.DoubleSide, roughness: .9, vertexColors: true }, { ...G, leaf: 1 }); S('bark', { color: 0x5a4c3e, roughness: 1 }, { ...G, det: SX.det('dPoly'), ds: 3, dc: 1.4, dn: 2 });
   S('wood', { ...X('wood'), color: 0xa39179 }, { bev: .03 }); S('carton', { ...X('carton'), color: 0xbda27f, vertexColors: true }, { bev: .035, ...CARTON }); S('caseBody', { color: 0xe3e6e7, roughness: .32, metalness: .1 }, paint); S('caseDark', { color: 0x24282b, roughness: .4, metalness: .3 }, paint); S('white', { color: 0xeeeeea, roughness: .5 }, { ...poly, dc: .2, dn: .4 }); S('product', { color: 0xa8a8a8, roughness: .42, vertexColors: true }, { bev: .018, det: SX.det('dPoly'), ds: 1, dc: .5 }); S('laminate', { ...X('plank'), color: 0xd2c3a6 }, { bev: .03 }); S('screen', { color: 0x0a0c0e, roughness: .12 }); P('caseGlass', { color: 0xcfe2e6, roughness: .03, transparent: true, opacity: .07, depthWrite: false, envMapIntensity: 1.3 }, { glass: 1 });
   S('led', { color: 0x111111, emissive: 0xf3f7ff, emissiveIntensity: 5 }); S('fixture', { color: 0x222222, emissive: 0xfff1dc, emissiveIntensity: 6 }); S('produce', { color: 0xb4b4b4, roughness: .42 }, { ...poly, bev: 0, dc: .7 }); S('crate', { ...X('wood'), color: 0xa98355 }, { bev: .03 }); S('person', { color: 0x8a8f94 }, cloth); S('wrap', { color: 0xdfe6ea, roughness: .22, transparent: true, opacity: .2, depthWrite: false }, { ...poly, bev: 0 });
-  for (const k of ['black', 'tire', 'rim', 'chrome', 'lampW', 'lampR', 'glassDark']) { const m = M[k].clone(); m.name = k; const { noClip, fade, ...o } = M[k].po; M[k + 'In'] = patch(m, o); } // clipped twins for anything inside the building
+  if (LITE) { M.grass.color.set(0xd2cbb4); M.leaf.color.multiplyScalar(.66); S('mix', { color: 0xffffff, vertexColors: true }, G); M.carton.map = null; M.carton.color.set(0x9c8663); }
+  for (const k of ['black', 'tire', 'rim', 'chrome', 'lampW', 'lampR', 'glassDark', ...(LITE ? ['mix'] : [])]) { const m = M[k].clone(); m.name = k; const { noClip, fade, ...o } = M[k].po; M[k + 'In'] = patch(m, o); } // clipped twins for anything inside the building
   return M;
 }
-export function facadeMaterial(side, L, planes, q) { const f = facade(side, L, q);  return patch(new THREE.MeshStandardMaterial({ name: 'facade-' + side, map: f.map, bumpMap: f.bump, bumpScale: 2.2, roughness: .82 }), { poche: 1, planes, det: SX.det('dPaint'), ds: 9, dc: .16, dn: 2.2, dr: .3 }); }
+export function facadeMaterial(side, L, planes, q) { const f = facade(side, L, LITE ? .5 : q); if (LITE) return patch(lambert({ name: 'facade-' + side, map: f.map }), { poche: 1, planes }); return patch(new THREE.MeshStandardMaterial({ name: 'facade-' + side, map: f.map, bumpMap: f.bump, bumpScale: 2.2, roughness: .82 }), { poche: 1, planes, det: SX.det('dPaint'), ds: 9, dc: .16, dn: 2.2, dr: .3 }); }

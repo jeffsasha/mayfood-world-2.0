@@ -1,6 +1,6 @@
 // Procedural PBR surfaces, rendered on the GPU at load: albedo, tangent-space normal, and AO / roughness / metalness.
 // Nothing is downloaded, and every map can be re-rendered at another size when the quality preset changes.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { LITE } from './lite.js';
 const LIB = `
 precision highp float; varying vec2 vUv; uniform float uTexel; uniform int uOut;
 float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -58,12 +58,12 @@ export const SURF = {
 export class Surfaces {
   constructor(renderer) { this.r = renderer; this.T = {}; this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.scene.add(this.q);
     for (const [k, s] of Object.entries(SURF)) { const mk = (srgb) => { const t = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace }); t.texture.repeat.set(1 / s.ft, 1 / s.ft); t.texture.name = k; return t; };
-      this.T[k] = s.d ? [mk(false)] : [mk(true), mk(false), mk(false)]; } }
+      this.T[k] = LITE ? (s.d ? [] : [mk(true)]) : s.d ? [mk(false)] : [mk(true), mk(false), mk(false)]; } } // phones: colour maps only
   render(base, aniso) { // base = size of ordinary maps; hero surfaces get `big`
     const r = this.r, keep = r.getRenderTarget(), auto = r.autoClear;
-    let made = 0; for (const [k, s] of Object.entries(SURF)) { const n = s.big ? Math.min(base.big, s.big === 2 ? 2048 : 8192) : base.std; this.T[k].forEach((t) => { if (t.texture.anisotropy !== aniso) { t.texture.anisotropy = aniso; t.texture.needsUpdate = true; } }); if (this.T[k][0].width === n) continue; made += this.T[k].length; /* unchanged size: keep the maps already on the GPU */ const m = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: LIB + s.f + `\n#define FT ${s.ft.toFixed(2)}\n` + MAIN, uniforms: { uTexel: { value: 1 / n }, uOut: { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false }); this.q.material = m;
+    let made = 0; for (const [k, s] of Object.entries(SURF)) { if (!this.T[k].length) continue; const n = s.big ? Math.min(base.big, s.big === 2 ? 2048 : 8192) : base.std; this.T[k].forEach((t) => { if (t.texture.anisotropy !== aniso) { t.texture.anisotropy = aniso; t.texture.needsUpdate = true; } }); if (this.T[k][0].width === n) continue; made += this.T[k].length; /* unchanged size: keep the maps already on the GPU */ const m = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: LIB + s.f + `\n#define FT ${s.ft.toFixed(2)}\n` + MAIN, uniforms: { uTexel: { value: 1 / n }, uOut: { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false }); this.q.material = m;
       this.T[k].forEach((t, i) => { t.setSize(n, n); t.texture.anisotropy = aniso; m.uniforms.uOut.value = s.d ? 3 : i; r.setRenderTarget(t); r.render(this.scene, this.cam); }); m.dispose(); }
     r.setRenderTarget(keep); r.autoClear = auto; return made; }
-  set(k) { const [a, n, o] = this.T[k]; return { map: a.texture, normalMap: n.texture, roughnessMap: o.texture, aoMap: o.texture, roughness: 1 }; }
-  det(k) { return this.T[k][0].texture; }
+  set(k) { const [a, n, o] = this.T[k]; if (LITE) return { map: a.texture }; return { map: a.texture, normalMap: n.texture, roughnessMap: o.texture, aoMap: o.texture, roughness: 1 }; }
+  det(k) { return this.T[k][0]?.texture; }
 }
