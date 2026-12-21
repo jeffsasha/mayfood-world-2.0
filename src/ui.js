@@ -37,7 +37,7 @@ export class UI {
     const a = this.app, on = a.s.labels && (a.angles.k === 'overview' || a.angles.k === 'zone'), top = a.mobile ? 104 : 60, used = [], v = this.v;
     for (const l of this.L) {
       let show = on && !(a.mobile && !l.major);
-      if (show) { v.copy(l.p).project(cam); const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; show = v.z < 1 && x > 20 && x < w - 20 && y > top && y < h - 90; if (show) { l.w ||= l.el.offsetWidth || 60; l.h ||= l.el.offsetHeight || 20; const r = [x - l.w / 2 - 5, y - l.h / 2 - 3, x + l.w / 2 + 5, y + l.h / 2 + 3]; if (used.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) show = false; else { used.push(r); l.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; } } }
+      if (show) { v.copy(l.p).project(cam); const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; show = v.z < 1 && x > 20 && x < w - 20 && y > top && y < h - 90; if (show) { l.w ||= l.el.offsetWidth || 60; l.h ||= l.el.offsetHeight || 20; const r = [x - l.w / 2 - 5, y - l.h / 2 - 3, x + l.w / 2 + 5, y + l.h / 2 + 3]; if ((a.mobile && (r[0] < 0 || r[2] > w)) || used.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) show = false; else { used.push(r); l.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; } } }
       l.el.classList.toggle('on', show);
     }
   }

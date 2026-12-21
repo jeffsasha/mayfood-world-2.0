@@ -14,7 +14,7 @@ export class Orbit {
   touch() { this.last = performance.now(); this.active = false; this.u = 0; }
   set(on, save) { this.enabled = on; if (save) try { localStorage.setItem('mf-rotate', on ? '1' : '0'); } catch { /* private mode */ } if (on) { this.last = -1e9; } else this.touch(); this.app.invalidate(4); }
   // on first load: a short glide from a wider, higher angle into the overview, then the orbit picks up from rest
-  intro(fly, ms = 5200) { if (!this.enabled || this.reduced || this.app.mode !== 'cutaway') return; const { cam, ctl } = this, s = this.s.setFromVector3(this.v.copy(cam.position).sub(ctl.target)); s.theta -= .5; s.phi -= .1; s.radius *= 1.1; cam.position.setFromSpherical(s).add(ctl.target); cam.lookAt(ctl.target); const [p, t, f] = this.home(); fly(p, t, f, ms); this.last = performance.now() - IDLE + ms; }
+  intro(fly, ms = 5200) { if (!this.enabled || this.reduced || this.app.mode !== 'cutaway') return; const { cam, ctl } = this, s = this.s.setFromVector3(this.v.copy(cam.position).sub(ctl.target)); s.theta -= .5; s.phi -= .1; s.radius *= 1.1; cam.position.setFromSpherical(s).add(ctl.target); cam.lookAt(ctl.target); const [p, t, f] = this.home(); fly(p, t, f, ms, 1); this.last = performance.now() - IDLE + ms; }
   step(dt, now) {
     const a = this.app; if (!this.enabled || a.mode !== 'cutaway' || a.angles.k !== 'overview' || a.zone || document.hidden) { this.active = false; this.u = 0; return false; }
     if (!this.active) { if (now - this.last < IDLE) return false; this.active = true; this.u = 0; }

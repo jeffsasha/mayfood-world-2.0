@@ -28,6 +28,9 @@ Nothing new may be pushed until the owner has reviewed it and approved explicitl
 ## Exhibition camera (live)
 - `src/orbit.js`: 5 s opening glide into the Cutaway overview, then one turn every 105 s around the building centre at a fixed distance and angle. Walls facing the camera lower as it passes. Stops on any touch, wheel or key; resumes after 15 s idle, Cutaway only, not while a zone card is open. Auto rotate button and panel switch (saved per browser); off by default with reduced motion.
 
+## Phone framing (published 2026-12-21)
+On upright screens Cutaway and Exterior use their own closer, steeper camera (`tall` in `MODES`, `shot()` in `main.js`), so the building fills the width through the whole orbit. Labels that would be cut off at the screen edge are hidden. Desktop cameras are unchanged.
+
 ## Views, camera angles and more activity (published 2026-12-21)
 Requested by the owner after testing the light version.
 - Views are now Cutaway, Exterior and Walkthrough. Structure, Floor plan and Grand Opening are removed (`plan.js`, `opening.js` deleted; still in git history).

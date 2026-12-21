@@ -8,8 +8,8 @@ const progress = (p, t) => { $('#bar').style.transform = `scaleX(${p})`; $('#loa
 // ───────── viewing modes. cam: [position, target, fov]; wall cut heights in feet (60 = full)
 const FULL = 60, CUT = 3.3;
 const MODES = {
-  cutaway: { label: 'Cutaway', preset: 'studio', cam: [[-318, 268, 366], [-8, -16, 14], 27], s: { roof: 0, front: CUT, side1: CUT, rear: FULL, side9: FULL, interior: FULL, partitions: 1, columns: 1, girders: 0, joists: 0, racking: 1, stock: 1, fit: 1, labels: 1 }, note: 'Roof removed, street and west walls cut at 3 ft' },
-  exterior: { label: 'Exterior', preset: 'day', cam: [[-300, 92, 268], [-18, 4, 10], 32], s: { roof: 1, front: FULL, side1: FULL, rear: FULL, side9: FULL, interior: FULL, partitions: 1, columns: 1, girders: 1, joists: 1, racking: 1, stock: 1, fit: 1, labels: 0 }, note: 'Complete property' },
+  cutaway: { label: 'Cutaway', preset: 'studio', cam: [[-318, 268, 366], [-8, -16, 14], 27], tall: [[-565, 740, 645], [-4, -16, 4], 27], s: { roof: 0, front: CUT, side1: CUT, rear: FULL, side9: FULL, interior: FULL, partitions: 1, columns: 1, girders: 0, joists: 0, racking: 1, stock: 1, fit: 1, labels: 1 }, note: 'Roof removed, street and west walls cut at 3 ft' },
+  exterior: { label: 'Exterior', preset: 'day', cam: [[-300, 92, 268], [-18, 4, 10], 32], tall: [[-690, 370, 650], [0, 0, 0], 32], s: { roof: 1, front: FULL, side1: FULL, rear: FULL, side9: FULL, interior: FULL, partitions: 1, columns: 1, girders: 1, joists: 1, racking: 1, stock: 1, fit: 1, labels: 0 }, note: 'Complete property' },
   walk: { label: 'Walkthrough', preset: 'day', walk: 1, s: { roof: 1, front: FULL, side1: FULL, rear: FULL, side9: FULL, interior: FULL, partitions: 1, columns: 1, girders: 1, joists: 1, racking: 1, stock: 1, fit: 1, labels: 0 }, note: 'Eye level 5 ft 7 in' },
 };
 
@@ -41,6 +41,8 @@ async function start() {
   const keys = ['roof', 'front', 'side1', 'rear', 'side9', 'interior']; keys.forEach((k) => { app.cur[k] = k === 'roof' ? 0 : FULL; });
   const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
   function fit(target, pos, max = 3) { const a = cam.aspect; if (a > 1.45) return pos; const k = Math.min(max, (1.45 / a) ** .98); return target.map((t, i) => t + (pos[i] - t) * k); }
+  // A mode's camera for this screen. Upright phones get their own shot (`tall`), closer and steeper so the building fills the width; it is framed for a 0.47 aspect and scaled from there.
+  const shot = (m) => { const q = MODES[m]; if (cam.aspect >= .8 || !q.tall) { const [p, t, f] = q.cam; return [fit(t, p), t, f]; } const [p, t, f] = q.tall, k = (.47 / cam.aspect) ** .98; return [t.map((v, i) => v + (p[i] - v) * k), t, f]; };
   app.flyTo = (pos, tar, fov = cam.fov, ms = 1900, max = 3) => { const p = new THREE.Vector3(...fit(tar, pos, max)), t = new THREE.Vector3(...tar), a = new THREE.Spherical().setFromVector3(cam.position.clone().sub(ctl.target)), b = new THREE.Spherical().setFromVector3(p.sub(t)); let dth = b.theta - a.theta; if (dth > Math.PI) dth -= 2 * Math.PI; if (dth < -Math.PI) dth += 2 * Math.PI; tween = { t0: performance.now(), ms: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : ms, f(k) { const s = new THREE.Spherical(a.radius * (b.radius / a.radius) ** k, a.phi + (b.phi - a.phi) * k, a.theta + dth * k); ctl.target.lerpVectors(this.from, t, k); cam.position.setFromSpherical(s).add(ctl.target); cam.fov = this.fov + (fov - this.fov) * k; cam.updateProjectionMatrix(); cam.lookAt(ctl.target); }, from: ctl.target.clone(), fov: cam.fov }; invalidate(); };
   app.setPreset = (n) => { app.preset = n; env.set(n, app.mode === 'walk' && n === 'day' ? [-.50, .62, -.80] : null); U.uInt.value = PRESETS[n].int * app.interior; if (app.mode === 'walk') U.uInt.value = .95 * app.interior; U.uReflOn.value = app.mode === 'walk' && Q.refl ? 1 : 0; shadowDirty = 3; document.body.dataset.preset = n; invalidate(); ui?.sync(); };
   app.setInterior = (v) => { app.interior = v; U.uInt.value = (app.mode === 'walk' ? .95 : PRESETS[app.preset].int) * v; M.fixture.emissiveIntensity = 6 * Math.min(1, v); M.led.emissiveIntensity = 5 * Math.min(1, .15 + v); invalidate(); };
@@ -52,7 +54,7 @@ async function start() {
     app.mode = m; Object.assign(app.s, q.s); applyVis(); app.setSection('x', 0); app.setSection('y', 0); app.setSection('h', 44); ctl.enabled = !q.walk; document.body.dataset.mode = m; U.uPoche.value.set(0x2b3034);
     app.setPreset(q.preset); app.select(null);
     if (m === 'walk') renderer.toneMappingExposure = 1.15; if (main.a) main.a.configuration.intensity = m === 'walk' ? 2.1 : 3.1;
-    if (m === 'walk') { cam.near = .35; cam.fov = mobile ? 70 : 62; cam.updateProjectionMatrix(); tween = null; walk.start('bay'); } else { const [p, t, f] = q.cam; if (instant) { cam.fov = f; ctl.target.set(...t); cam.position.set(...fit(t, p)); cam.updateProjectionMatrix(); ctl.update(); } else app.flyTo(p, t, f); }
+    if (m === 'walk') { cam.near = .35; cam.fov = mobile ? 70 : 62; cam.updateProjectionMatrix(); tween = null; walk.start('bay'); } else { const [p, t, f] = shot(m); if (instant) { cam.fov = f; ctl.target.set(...t); cam.position.set(...p); cam.updateProjectionMatrix(); ctl.update(); } else app.flyTo(p, t, f, 1900, 1); }
     for (const k of keys) if (instant || m === 'walk' || prev === 'walk') app.cur[k] = app.s[k]; if (main.a) main.a.configuration.aoRadius = m === 'walk' ? 4 : 7; ui.sync(); invalidate(30);
   };
   app.reset = () => { if (app.mode) app.setMode(app.mode); };
@@ -64,7 +66,7 @@ async function start() {
   // operations start once their models (and the rack loads they move) are in; until then a stand-in keeps the frame loop simple
   app.ops = { pending: true, visible: false, update() {}, apply() {}, setQuality() {} };
   Promise.all([assets.ready('racks'), assets.ready('operations')]).then(() => { const t = performance.now(), o = new Ops(app, A, M, B, site, Q, mobile); app.ops = o; scene.add(o.group, o.placed); perf.mark(`operations (${Math.round(performance.now() - t)} ms)`); applyVis(); ui.sync(); invalidate(10); });
-  const orbit = app.orbit = new Orbit(app, { cam, ctl, canvas, home: () => { const [p, t, f] = MODES.cutaway.cam; return [fit(t, p), t, f]; } }); app.angles = new Angles(app, { cam, ctl }); app.setRotate = (on, save) => { if (on && app.mode === 'cutaway' && app.angles.k !== 'overview') app.setMode('cutaway'); orbit.set(on, save); ui.sync(); };
+  const orbit = app.orbit = new Orbit(app, { cam, ctl, canvas, home: () => shot('cutaway') }); app.angles = new Angles(app, { cam, ctl }); app.setRotate = (on, save) => { if (on && app.mode === 'cutaway' && app.angles.k !== 'overview') app.setMode('cutaway'); orbit.set(on, save); ui.sync(); };
   const ui = new UI(app); app.ui = ui;
   // picking
   const ray = new THREE.Raycaster(), boxes = D.ZONES.map((z) => ({ z, b: new THREE.Box3(new THREE.Vector3(X(z.rect[0]), z.ext ? -5 : -.5, Z(z.rect[3])), new THREE.Vector3(X(z.rect[2]), z.ext ? -3 : z.h > 20 && /^[cf]\d/.test(z.id) ? 26 : 1, Z(z.rect[1]))), a: (z.rect[2] - z.rect[0]) * (z.rect[3] - z.rect[1]) })); let down = null;
