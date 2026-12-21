@@ -21,17 +21,21 @@ Nothing new may be pushed until the owner has reviewed it and approved explicitl
 ## Operations (live in the page)
 - `src/ops/sim.js` engine, `src/ops/people.js` workers (distance-driven gait, leg and arm IK, poses), `src/ops/view.js` drawing (`app.ops`): lift trucks with drivers, pallets in and out of real rack positions, tractor-trailers, dock doors, moving shadows.
 - Always on in every view; only yard staff are drawn in Exterior.
-- 48 people on desktop, 38 on phones and the desktop Performance preset (fixed at load). Graphics selector is in View controls.
+- 48 people on desktop, 38 on phones and the desktop Performance preset (fixed at load). Graphics selector is in the Light and graphics panel.
 - `node scripts/check-ops.mjs 2 <seed>` passes on 6 seeds, now also covering reach trucks while lifting and the pallet-jack load.
 - Measured render cost at 1600 x 900, High, resolution scale 1: cutaway about 17 ms (13 with activity off), walkthrough about 21 ms (17.5 off). Live frame rate not measured: the preview pane was throttled.
 
 ## Exhibition camera (live)
-- `src/orbit.js`: 5 s opening glide into the Cutaway overview, then one turn every 105 s around the building centre at a fixed distance and angle. Walls facing the camera lower as it passes. Stops on any touch, wheel or key; resumes after 15 s idle, Cutaway only, not while a zone card is open. Auto rotate button and panel switch (saved per browser); off by default with reduced motion.
+- `src/orbit.js`: 5 s opening glide into the Cutaway overview, then one turn every 105 s around the building centre at a fixed distance and angle. Walls facing the camera lower as it passes. Stops on any touch, wheel or key; resumes after 15 s idle, Cutaway only, not while a zone card is open. Auto rotate button (saved per browser); off by default with reduced motion.
+
+## Simpler panel and truck lights at dusk (published 2026-12-21)
+- Panel holds only Light (Studio, Daylight, Dusk, interior lights) and Graphics, opened by a sun button. Removed: layers button, layer switches, section cuts, Sources and assumptions. Auto rotate stays as its own toolbar button. `REGISTER` in `building.js` is kept for reference only.
+- `src/ops/lamps.js`: headlamps with ground beams, amber cab and side markers, red tail lights on every tractor-trailer, shown only with the Dusk light. Additive cards, 3 draw calls, no real light sources; no measurable frame cost.
 
 ## Christmas decorations (published 2026-12-21)
 - `src/model/xmas.js` builds everything procedurally; tree positions are in `src/data/xmas.js`. Trees at the street, in the retail market, reception and staging; wreaths, canopy garlands, banner, roofline and dock lights, candy canes, gifts.
 - Wall-mounted pieces use that wall's cut plane. Lights twinkle in the shader (steady when reduced motion is on).
-- Switch: View controls, "Christmas decorations" (`app.s.xmas`). To retire the season for everyone, set `s: { xmas: 1 }` to 0 in `main.js` and empty `TREE_BOXES`.
+- No visitor switch any more. To retire the season for everyone, set `s: { xmas: 1 }` to 0 in `main.js` and empty `TREE_BOXES`.
 - Indoor trees are solid for staff, vehicles and visitors.
 
 ## Back entrance for trailers (published 2026-12-21)

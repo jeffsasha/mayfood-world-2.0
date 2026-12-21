@@ -1,4 +1,4 @@
-// Christmas decorations: trees, wreaths, garlands and string lights. One file, one switch (View controls), so the season can be packed away again.
+// Christmas decorations: trees, wreaths, garlands and string lights. One file, one switch (`s: { xmas: 1 }` in main.js), so the season can be packed away again.
 // Pieces fixed to a wall carry that wall's cut plane and disappear with it in Cutaway.
 import * as THREE from 'three'; import { LITE } from '../lite.js'; import { Builder, M4, rng } from './geo.js'; import { EXT } from './solids.js'; import { patch, section } from '../materials.js'; import { LEVEL as L, W, D } from '../data/building.js'; import { TREES } from '../data/xmas.js';
 const X = (x) => x - 183, Z = (y) => 92.5 - y, PI = Math.PI, UP = new THREE.Vector3(0, 1, 0), T = { value: 0 }, AMP = { value: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : .38 };

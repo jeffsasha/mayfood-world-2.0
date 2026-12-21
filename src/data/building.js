@@ -199,7 +199,7 @@ export const ROOMS = [ // plan-view labels only
   ['130', 'Waiting', 138, 180], ['136', 'Will Call', 138, 172], ['132', 'Break', 162.8, 174], ['137', 'Packaging', 180, 174], ['138', 'Fire Pump', 200.6, 178], ['139', 'Electrical', 216, 178],
 ];
 
-// ───────────────────────── provenance register shown in the UI
+// ───────────────────────── provenance register (reference only, not shown on the site)
 export const REGISTER = {
   verified: [
     'Overall footprint 366 × 185 ft and column grid 1 to 9, A to E',
